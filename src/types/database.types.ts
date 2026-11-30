@@ -9,6 +9,78 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      livestreams: {
+        Row: {
+          id: string;
+          title: string;
+          youtube_url: string;
+          service_date: string | null;
+          service_time: string;
+          speaker: string;
+          passage: string;
+          is_live: boolean;
+          is_published: boolean;
+          duration_label: string;
+          service_flow: Json;
+          sort_order: number;
+          archived_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title?: string;
+          youtube_url?: string;
+          service_date?: string | null;
+          service_time?: string;
+          speaker?: string;
+          passage?: string;
+          is_live?: boolean;
+          is_published?: boolean;
+          duration_label?: string;
+          service_flow?: Json;
+          sort_order?: number;
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          youtube_url?: string;
+          service_date?: string | null;
+          service_time?: string;
+          speaker?: string;
+          passage?: string;
+          is_live?: boolean;
+          is_published?: boolean;
+          duration_label?: string;
+          service_flow?: Json;
+          sort_order?: number;
+          archived_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      livestream_settings: {
+        Row: {
+          id: boolean;
+          youtube_channel_url: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: boolean;
+          youtube_channel_url?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: boolean;
+          youtube_channel_url?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       worship_schedules: {
         Row: { id: string; day: string; time: string; service_name: string; note: string; sort_order: number; archived_at: string | null; created_at: string; updated_at: string };
         Insert: { id?: string; day: string; time: string; service_name: string; note?: string; sort_order?: number; archived_at?: string | null; created_at?: string; updated_at?: string };
@@ -446,6 +518,10 @@ export type Database = {
     Functions: {
       move_worship_schedule: {
         Args: { schedule_id: string; direction: string };
+        Returns: boolean;
+      };
+      move_livestream: {
+        Args: { stream_id: string; direction: string };
         Returns: boolean;
       };
       consume_event_registration_rate_limit: {

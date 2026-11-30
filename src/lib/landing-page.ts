@@ -539,8 +539,8 @@ const builderContentSchema = z.object({
     ],
     [
       "livestream",
-      content.livestream.items.length > 0,
-      "Add a video link before showing the livestream section.",
+      content.livestream.itemsToShow > 0,
+      "Choose how many past services to show in the livestream section.",
     ],
     [
       "announcements",

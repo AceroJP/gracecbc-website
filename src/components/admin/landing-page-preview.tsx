@@ -60,6 +60,7 @@ export function LandingPagePreview({
       announcements: data.publicAnnouncements.length > 0,
       events: data.events.length > 0,
       schedules: data.schedules.length > 0,
+      livestreams: data.livestreams.length > 0,
     };
   }, [data]);
 

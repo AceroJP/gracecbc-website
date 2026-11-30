@@ -2595,13 +2595,13 @@ export function LandingPageBuilder({
                 {section === "livestream" && (
                   <>
                     <Field>
-                      <FieldLabel htmlFor="livestream-items-to-show">Videos to include in slider</FieldLabel>
+                      <FieldLabel htmlFor="livestream-items-to-show">Past services to show in carousel</FieldLabel>
                       <Input
                         aria-describedby="livestream-count-help"
                         aria-invalid={Boolean(fieldErrors["livestream.itemsToShow"])}
                         id="livestream-items-to-show"
                         min={1}
-                        max={100}
+                        max={20}
                         onChange={(event) => setContent((current) => ({
                           ...current,
                           livestream: { ...current.livestream, itemsToShow: Number(event.target.value) },
@@ -2610,68 +2610,24 @@ export function LandingPageBuilder({
                         value={content.livestream.itemsToShow}
                       />
                       <FieldDescription id="livestream-count-help">
-                        Choose 3, 6, 9, or another number up to 100. Visitors see two videos at a time on wider screens and one on mobile; extra videos stay saved but are hidden until you increase this number.
+                        How many past Sunday services to display in the carousel below the active stream.
                       </FieldDescription>
                       <FieldMessages messages={fieldErrors["livestream.itemsToShow"]} />
                     </Field>
-                    {content.livestream.items.map((video, index) => (
-                      <div className="flex flex-col gap-4 rounded-xl border border-border p-4" key={video.id}>
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3 className="text-sm font-semibold">Video {index + 1}</h3>
-                          <div className="flex flex-wrap gap-2">
-                            <Button disabled={index === 0} onClick={() => setContent((current) => {
-                              const items = [...current.livestream.items];
-                              [items[index - 1], items[index]] = [items[index], items[index - 1]];
-                              return { ...current, livestream: { ...current.livestream, items } };
-                            })} size="sm" type="button" variant="outline">Move up</Button>
-                            <Button disabled={index === content.livestream.items.length - 1} onClick={() => setContent((current) => {
-                              const items = [...current.livestream.items];
-                              [items[index], items[index + 1]] = [items[index + 1], items[index]];
-                              return { ...current, livestream: { ...current.livestream, items } };
-                            })} size="sm" type="button" variant="outline">Move down</Button>
-                            <Button onClick={() => setContent((current) => ({
-                              ...current,
-                              livestream: { ...current.livestream, items: current.livestream.items.filter((item) => item.id !== video.id) },
-                            }))} size="sm" type="button" variant="outline">Remove</Button>
-                          </div>
-                        </div>
-                        <Field>
-                          <FieldLabel htmlFor={`livestream-url-${video.id}`}>Video or live link</FieldLabel>
-                          <Input
-                            aria-invalid={Boolean(fieldErrors[`livestream.items.${index}.url`])}
-                            id={`livestream-url-${video.id}`}
-                            onChange={(event) => setContent((current) => ({
-                              ...current,
-                              livestream: { ...current.livestream, items: current.livestream.items.map((item) => item.id === video.id ? { ...item, url: event.target.value } : item) },
-                            }))}
-                            placeholder="https://www.youtube.com/..."
-                            type="url"
-                            value={video.url}
-                          />
-                          <FieldDescription>YouTube, supported Facebook videos, and public Vimeo videos can play here. Other links open on their original site.</FieldDescription>
-                          <FieldMessages messages={fieldErrors[`livestream.items.${index}.url`]} />
-                        </Field>
-                        <Field>
-                          <FieldLabel htmlFor={`livestream-label-${video.id}`}>Optional label</FieldLabel>
-                          <Input
-                            id={`livestream-label-${video.id}`}
-                            maxLength={80}
-                            onChange={(event) => setContent((current) => ({
-                              ...current,
-                              livestream: { ...current.livestream, items: current.livestream.items.map((item) => item.id === video.id ? { ...item, label: event.target.value } : item) },
-                            }))}
-                            placeholder="Live now or Next stream"
-                            value={video.label}
-                          />
-                          <FieldMessages messages={fieldErrors[`livestream.items.${index}.label`]} />
-                        </Field>
-                      </div>
-                    ))}
-                    <FieldMessages messages={fieldErrors["livestream.items"]} />
-                    <Button className="w-fit" disabled={content.livestream.items.length >= 100} onClick={() => setContent((current) => ({
-                      ...current,
-                      livestream: { ...current.livestream, items: [...current.livestream.items, { id: crypto.randomUUID(), url: "", label: "" }] },
-                    }))} type="button" variant="outline">Add video</Button>
+                    <div className="rounded-xl border border-border bg-muted/40 p-4">
+                      <p className="text-sm font-medium">Sunday Livestreams</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Stream links, service details, and the live status are managed in the Livestream Hub. Changes go live immediately without re-publishing.
+                      </p>
+                      <a
+                        className="mt-3 inline-block text-sm font-semibold text-brand underline underline-offset-4"
+                        href="/admin/livestream"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        Manage Sunday Livestreams (opens a new tab)
+                      </a>
+                    </div>
                   </>
                 )}
 

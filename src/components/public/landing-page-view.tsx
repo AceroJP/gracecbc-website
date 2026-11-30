@@ -7,7 +7,7 @@ import type { CSSProperties } from "react";
 import { formatEventDateRange, formatEventTime } from "@/lib/events";
 import { getAnnouncementCategoryLabel } from "@/lib/announcements";
 import { parseRegistrationFields } from "@/lib/registration";
-import { getLandingPageFontFamily, getLandingPageTypographyStyleVariables, getLivestreamVideoUrls, landingPageContactKeys, type LandingPageBackgroundStyleVariables, type LandingPageSectionKey, type LandingPageTypographyStyleVariables, type LandingPageContent, type ScheduleTextStyle } from "@/lib/landing-page";
+import { getLandingPageFontFamily, getLandingPageTypographyStyleVariables, landingPageContactKeys, type LandingPageBackgroundStyleVariables, type LandingPageSectionKey, type LandingPageTypographyStyleVariables, type LandingPageContent, type ScheduleTextStyle } from "@/lib/landing-page";
 import type { getLandingPageData } from "@/lib/landing-page-data";
 import { ContactDetails } from "@/components/public/contact-details";
 import { LivestreamSlider } from "@/components/public/livestream-slider";
@@ -16,7 +16,7 @@ import { AnnouncementViewer } from "@/components/public/announcement-viewer";
 
 type Props = { landingPage: LandingPageContent; imageUrls: Record<string, string | null>; data: Awaited<ReturnType<typeof getLandingPageData>>; show?: string };
 export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
-  const { events, schedules, publicAnnouncements, devotionals, devotionalCount, turnstileSiteKey, today } = data;
+  const { events, schedules, publicAnnouncements, devotionals, devotionalCount, livestreams, livestreamChannelUrl, turnstileSiteKey, today } = data;
   const params = { show };
   const sortedAnnouncements = [...publicAnnouncements].sort((a, b) => {
     if (a.id === landingPage.announcements.pinnedId) return -1;
@@ -98,7 +98,7 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
   const hasSchedule =
     landingPage.visibility.schedule && schedules.length > 0;
   const hasLivestream =
-    landingPage.visibility.livestream && landingPage.livestream.itemsToShow > 0 && landingPage.livestream.items.some((item) => getLivestreamVideoUrls(item.url));
+    landingPage.visibility.livestream && landingPage.livestream.itemsToShow > 0 && livestreams.length > 0;
   const hasAnnouncements =
     landingPage.visibility.announcements && publicAnnouncements.length > 0;
   const hasEvents = landingPage.visibility.events && events.length > 0;
@@ -260,7 +260,7 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
           style={{ order: landingPage.sectionOrder.indexOf("livestream"), ...sectionBackgroundStyle("livestream") }}
         >
           <div className="mx-auto w-full max-w-5xl px-6 py-8 sm:px-10 lg:px-12" style={sectionContentStyle("livestream")}>
-            <LivestreamSlider settings={landingPage.livestream} />
+            <LivestreamSlider channelUrl={livestreamChannelUrl} livestreams={livestreams} settings={landingPage.livestream} />
           </div>
         </section>
       )}

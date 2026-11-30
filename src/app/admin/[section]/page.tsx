@@ -27,10 +27,6 @@ const sections: Record<string, { title: string; description: string }> = {
     title: "Devotionals",
     description: "Church-approved devotional content will be managed here.",
   },
-  livestream: {
-    title: "Livestream",
-    description: "Livestream details and links will be managed here.",
-  },
   media: {
     title: "Media Library",
     description: "Approved church photos and media will be organized here.",

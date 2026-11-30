@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { landingPageContactKeys, landingPageSectionKeys, type LandingPageContent } from "@/lib/landing-page";
 import type { PublicAnnouncement } from "@/components/public/announcement-viewer";
 import { isMissingWorshipSchedulesTable, legacyScheduleRowsSchema } from "@/lib/worship-schedules";
+import { isMissingLivestreamsTable, isStreamPubliclyVisible } from "@/lib/livestreams";
 
 export async function getLandingPageData() {
   const turnstileSiteKey = getOptionalTurnstileSiteKey();
@@ -14,6 +15,8 @@ export async function getLandingPageData() {
     { data: schedules, error: schedulesError },
     { data: announcements, error: announcementsError },
     { data: devotionals, count: devotionalCount, error: devotionalsError },
+    { data: livestreams, error: livestreamsError },
+    { data: livestreamSettings, error: livestreamSettingsError },
   ] = await Promise.all([
     supabase
       .from("events")
@@ -43,6 +46,20 @@ export async function getLandingPageData() {
       .order("is_featured", { ascending: false })
       .order("published_at", { ascending: false })
       .limit(12),
+    supabase
+      .from("livestreams")
+      .select(
+        "id, title, youtube_url, service_date, service_time, speaker, passage, is_live, is_published, duration_label, sort_order",
+      )
+      .is("archived_at", null)
+      .order("service_date", { ascending: false, nullsFirst: false })
+      .order("service_time", { ascending: false })
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("livestream_settings")
+      .select("youtube_channel_url")
+      .eq("id", true)
+      .maybeSingle(),
   ]);
 
   if (eventsError) {
@@ -59,6 +76,18 @@ export async function getLandingPageData() {
   if (devotionalsError) {
     throw new Error("Unable to load public devotionals.", { cause: devotionalsError });
   }
+  if (livestreamsError && !isMissingLivestreamsTable(livestreamsError)) {
+    throw new Error("Unable to load public livestreams.", { cause: livestreamsError });
+  }
+  if (livestreamSettingsError && !isMissingLivestreamsTable(livestreamSettingsError)) {
+    throw new Error("Unable to load livestream settings.", {
+      cause: livestreamSettingsError,
+    });
+  }
+
+  const publicLivestreams = (livestreams ?? []).filter((stream) =>
+    isStreamPubliclyVisible(stream),
+  );
 
   let publicSchedules = schedules ?? [];
   if (schedulesError) {
@@ -100,7 +129,17 @@ export async function getLandingPageData() {
       created_at: announcement.created_at,
       displayDate: formatAnnouncementDate(announcement.created_at),
     }));
-  return { events, schedules: publicSchedules, publicAnnouncements, devotionals: devotionals ?? [], devotionalCount, turnstileSiteKey, today: new Date().toISOString().slice(0, 10) };
+  return {
+    events,
+    schedules: publicSchedules,
+    publicAnnouncements,
+    devotionals: devotionals ?? [],
+    devotionalCount,
+    livestreams: publicLivestreams,
+    livestreamChannelUrl: livestreamSettings?.youtube_channel_url ?? "",
+    turnstileSiteKey,
+    today: new Date().toISOString().slice(0, 10),
+  };
 }
 
 export async function getLandingPageImageUrls(content: LandingPageContent): Promise<Record<string, string | null>> {

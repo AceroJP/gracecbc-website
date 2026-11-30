@@ -4,6 +4,7 @@ export type PublicNavigationAvailability = {
   announcements: boolean;
   events: boolean;
   schedules: boolean;
+  livestreams: boolean;
 };
 
 export type PublicNavigationItem = {
@@ -106,7 +107,7 @@ function shouldHideHref(
       return !(
         landingPage.visibility.livestream &&
         landingPage.livestream.itemsToShow > 0 &&
-        landingPage.livestream.items.length > 0
+        availability.livestreams
       );
     }
     if (internal.hash === "#contact") {
