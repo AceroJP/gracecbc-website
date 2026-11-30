@@ -1,7 +1,7 @@
 import { Church, ShieldCheck } from "lucide-react";
+import { redirect } from "next/navigation";
 import { LoginForm } from "@/app/auth/login/login-form";
 import { AuthStatusAlert } from "@/components/auth/auth-status-alert";
-import { LoginAdminSessionGuard } from "@/components/auth/login-admin-session-guard";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { SweetAlertError } from "@/components/ui/sweet-alert-error";
 import { getCurrentUser } from "@/lib/auth/server";
@@ -17,7 +17,9 @@ export async function LoginScreen({
 }: LoginScreenProps) {
   const [user, params] = await Promise.all([getCurrentUser(), searchParams]);
 
-  const isAdmin = user?.app_metadata?.role === "admin";
+  if (user?.app_metadata?.role === "admin") {
+    redirect("/admin/dashboard");
+  }
 
   const signOutFailed = params.error === "sign-out";
   const unauthorizedMessage =
@@ -44,11 +46,7 @@ export async function LoginScreen({
         </p>
       </div>
 
-      {isAdmin ? (
-        <div className="mt-8">
-          <LoginAdminSessionGuard />
-        </div>
-      ) : user ? (
+      {user ? (
         <div className="mt-8 space-y-5">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
             <ShieldCheck aria-hidden="true" className="size-5 shrink-0" />
