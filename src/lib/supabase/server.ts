@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getSupabasePublicEnv } from "@/lib/env";
+import { toSessionCookieOptions } from "@/lib/supabase/cookie-options";
 import type { Database } from "@/types/database.types";
 
 export async function createClient() {
@@ -19,7 +20,7 @@ export async function createClient() {
         setAll(cookiesToSet) {
           try {
             cookiesToSet.forEach(({ name, value, options }) => {
-              cookieStore.set(name, value, options);
+              cookieStore.set(name, value, toSessionCookieOptions(options));
             });
           } catch (error) {
             if (

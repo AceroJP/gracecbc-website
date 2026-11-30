@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import { signOutAction } from "@/app/auth/actions";
 import { Button } from "@/components/ui/button";
 import { showLoadingAlert } from "@/lib/sweet-alert";
+import { broadcastAdminSignedOut, clearAdminTabSession } from "@/lib/auth/tab-session";
 import type { VariantProps } from "class-variance-authority";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -51,6 +52,8 @@ export function SignOutButton({
       "Please wait while we sign you out of the admin workspace...",
     );
     try {
+      broadcastAdminSignedOut();
+      clearAdminTabSession();
       const result = await signOutAction();
       Swal.close();
 

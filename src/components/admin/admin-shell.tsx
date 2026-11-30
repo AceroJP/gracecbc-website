@@ -19,6 +19,7 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { AdminSessionGuard } from "@/components/admin/admin-session-guard";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { cn } from "@/lib/utils";
 
@@ -109,6 +110,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 export function AdminShell({
+  children,
+  userEmail,
+}: Readonly<{ children: ReactNode; userEmail: string }>) {
+  return (
+    <AdminSessionGuard>
+      <AdminShellLayout userEmail={userEmail}>{children}</AdminShellLayout>
+    </AdminSessionGuard>
+  );
+}
+
+function AdminShellLayout({
   children,
   userEmail,
 }: Readonly<{ children: ReactNode; userEmail: string }>) {

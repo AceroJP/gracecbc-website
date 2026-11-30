@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SweetAlertError } from "@/components/ui/sweet-alert-error";
 import { showLoadingAlert } from "@/lib/sweet-alert";
+import { markAdminTabActive, clearAdminTabSession } from "@/lib/auth/tab-session";
 import { useEffect } from "react";
 import Swal from "sweetalert2";
 
@@ -26,10 +27,22 @@ export function LoginForm() {
     }
   }, [pending]);
 
+  useEffect(() => {
+    if (state.error) {
+      clearAdminTabSession();
+    }
+  }, [state.error]);
+
   return (
     <>
       <SweetAlertError message={state.error} title="Sign-in failed" />
-      <form action={formAction} className="space-y-5">
+      <form
+        action={formAction}
+        className="space-y-5"
+        onSubmit={() => {
+          markAdminTabActive();
+        }}
+      >
       <div className="space-y-2">
         <label className="text-sm font-medium" htmlFor="email">
           Email address
