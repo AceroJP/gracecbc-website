@@ -51,6 +51,7 @@ const sectionTitles: Record<LandingPageSectionKey, string> = {
   announcements: "Announcements",
   events: "Events",
   devotionals: "Devotionals",
+  prayerWall: "Prayer wall",
   contact: "Contact and location",
 };
 
@@ -2389,6 +2390,20 @@ export function LandingPageBuilder({
                 {section === "hero" && (
                   <>
                     <Field>
+                      <FieldLabel htmlFor="hero-eyebrow">Eyebrow label (optional)</FieldLabel>
+                      <Input
+                        aria-invalid={Boolean(fieldErrors["hero.eyebrow"])}
+                        id="hero-eyebrow"
+                        maxLength={80}
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          hero: { ...current.hero, eyebrow: event.target.value },
+                        }))}
+                        value={content.hero.eyebrow}
+                      />
+                      <FieldMessages messages={fieldErrors["hero.eyebrow"]} />
+                    </Field>
+                    <Field>
                       <FieldLabel htmlFor="hero-headline">Headline</FieldLabel>
                       <Input
                         aria-invalid={Boolean(fieldErrors["hero.headline"])}
@@ -2418,6 +2433,196 @@ export function LandingPageBuilder({
                       <FieldMessages messages={fieldErrors["hero.subtext"]} />
                     </Field>
                     {imageFields("hero", "1920 × 1080 px")}
+                    <div className="flex flex-col gap-3 rounded-xl border border-border p-4">
+                      <h3 className="text-sm font-medium">Sunday countdown</h3>
+                      <label className="inline-flex items-center gap-2 text-sm" htmlFor="hero-countdown-enabled">
+                        <input
+                          checked={content.hero.countdownEnabled}
+                          className="size-4 accent-current"
+                          id="hero-countdown-enabled"
+                          onChange={(event) => setContent((current) => ({
+                            ...current,
+                            hero: { ...current.hero, countdownEnabled: event.target.checked },
+                          }))}
+                          type="checkbox"
+                        />
+                        Show countdown to next service (Asia/Manila)
+                      </label>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Field>
+                          <FieldLabel htmlFor="hero-service-day">Service day</FieldLabel>
+                          <select
+                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs"
+                            id="hero-service-day"
+                            onChange={(event) => setContent((current) => ({
+                              ...current,
+                              hero: {
+                                ...current.hero,
+                                serviceDay: event.target.value as typeof current.hero.serviceDay,
+                              },
+                            }))}
+                            value={content.hero.serviceDay}
+                          >
+                            <option value="">Not set</option>
+                            <option value="0">Sunday</option>
+                            <option value="1">Monday</option>
+                            <option value="2">Tuesday</option>
+                            <option value="3">Wednesday</option>
+                            <option value="4">Thursday</option>
+                            <option value="5">Friday</option>
+                            <option value="6">Saturday</option>
+                          </select>
+                        </Field>
+                        <Field>
+                          <FieldLabel htmlFor="hero-service-time">Service time</FieldLabel>
+                          <Input
+                            aria-invalid={Boolean(fieldErrors["hero.serviceTime"])}
+                            id="hero-service-time"
+                            onChange={(event) => setContent((current) => ({
+                              ...current,
+                              hero: { ...current.hero, serviceTime: event.target.value },
+                            }))}
+                            type="time"
+                            value={content.hero.serviceTime}
+                          />
+                          <FieldMessages messages={fieldErrors["hero.serviceTime"]} />
+                        </Field>
+                      </div>
+                      <Field>
+                        <FieldLabel htmlFor="hero-countdown-caption">Countdown caption (optional)</FieldLabel>
+                        <Input
+                          id="hero-countdown-caption"
+                          maxLength={120}
+                          onChange={(event) => setContent((current) => ({
+                            ...current,
+                            hero: { ...current.hero, countdownCaption: event.target.value },
+                          }))}
+                          placeholder="until Sunday Service"
+                          value={content.hero.countdownCaption}
+                        />
+                      </Field>
+                    </div>
+
+                    <div className="flex flex-col gap-4 rounded-xl border border-border p-4">
+                      <h3 className="text-sm font-medium">Plan your visit card</h3>
+                      <Field>
+                        <FieldLabel htmlFor="hero-plan-visit-heading">Card heading</FieldLabel>
+                        <Input
+                          id="hero-plan-visit-heading"
+                          maxLength={80}
+                          onChange={(event) => setContent((current) => ({
+                            ...current,
+                            hero: {
+                              ...current.hero,
+                              planVisit: { ...current.hero.planVisit, heading: event.target.value },
+                            },
+                          }))}
+                          value={content.hero.planVisit.heading}
+                        />
+                      </Field>
+
+                      {(["inPerson", "online"] as const).map((mode) => {
+                        const label = mode === "inPerson" ? "In person" : "Online";
+                        const opt = content.hero.planVisit[mode];
+                        const updateOption = (field: keyof typeof opt, value: string) =>
+                          setContent((current) => ({
+                            ...current,
+                            hero: {
+                              ...current.hero,
+                              planVisit: {
+                                ...current.hero.planVisit,
+                                [mode]: { ...current.hero.planVisit[mode], [field]: value },
+                              },
+                            },
+                          }));
+
+                        return (
+                          <div className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-3.5" key={mode}>
+                            <div className="flex items-center justify-between gap-2">
+                              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                {label}
+                              </h4>
+                              {mode === "inPerson" && (content.contact.address || content.contact.mapUrl) && (
+                                <Button
+                                  onClick={() =>
+                                    setContent((current) => ({
+                                      ...current,
+                                      hero: {
+                                        ...current.hero,
+                                        planVisit: {
+                                          ...current.hero.planVisit,
+                                          inPerson: {
+                                            ...current.hero.planVisit.inPerson,
+                                            where: current.hero.planVisit.inPerson.where || current.contact.address,
+                                            buttonUrl: current.hero.planVisit.inPerson.buttonUrl || current.contact.mapUrl,
+                                          },
+                                        },
+                                      },
+                                    }))
+                                  }
+                                  size="sm"
+                                  type="button"
+                                  variant="outline"
+                                >
+                                  Fill from Contact
+                                </Button>
+                              )}
+                            </div>
+                            <Field>
+                              <FieldLabel htmlFor={`plan-visit-${mode}-when`}>When</FieldLabel>
+                              <Input
+                                id={`plan-visit-${mode}-when`}
+                                maxLength={200}
+                                onChange={(e) => updateOption("when", e.target.value)}
+                                value={opt.when}
+                              />
+                            </Field>
+                            <Field>
+                              <FieldLabel htmlFor={`plan-visit-${mode}-where`}>Where</FieldLabel>
+                              <Input
+                                id={`plan-visit-${mode}-where`}
+                                maxLength={200}
+                                onChange={(e) => updateOption("where", e.target.value)}
+                                placeholder={mode === "inPerson" && content.contact.address ? `Defaults to: ${content.contact.address}` : ""}
+                                value={opt.where}
+                              />
+                            </Field>
+                            <Field>
+                              <FieldLabel htmlFor={`plan-visit-${mode}-expect`}>What to expect</FieldLabel>
+                              <Textarea
+                                id={`plan-visit-${mode}-expect`}
+                                maxLength={300}
+                                onChange={(e) => updateOption("expect", e.target.value)}
+                                rows={2}
+                                value={opt.expect}
+                              />
+                            </Field>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                              <Field>
+                                <FieldLabel htmlFor={`plan-visit-${mode}-btn-label`}>Button label</FieldLabel>
+                                <Input
+                                  id={`plan-visit-${mode}-btn-label`}
+                                  maxLength={60}
+                                  onChange={(e) => updateOption("buttonLabel", e.target.value)}
+                                  value={opt.buttonLabel}
+                                />
+                              </Field>
+                              <Field>
+                                <FieldLabel htmlFor={`plan-visit-${mode}-btn-url`}>Button link (optional)</FieldLabel>
+                                <Input
+                                  aria-invalid={Boolean(fieldErrors[`hero.planVisit.${mode}.buttonUrl`])}
+                                  id={`plan-visit-${mode}-btn-url`}
+                                  onChange={(e) => updateOption("buttonUrl", e.target.value)}
+                                  placeholder={mode === "inPerson" ? "Defaults to Contact map link" : "Defaults to Livestream / YouTube"}
+                                  value={opt.buttonUrl}
+                                />
+                                <FieldMessages messages={fieldErrors[`hero.planVisit.${mode}.buttonUrl`]} />
+                              </Field>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                     <div className="flex flex-col gap-3">
                       <h3 className="text-sm font-medium">Buttons (up to two)</h3>
                       {content.hero.buttons.map((button, buttonIndex) => (
@@ -2595,6 +2800,31 @@ export function LandingPageBuilder({
                 {section === "livestream" && (
                   <>
                     <Field>
+                      <FieldLabel htmlFor="livestream-title">Section title</FieldLabel>
+                      <Input
+                        id="livestream-title"
+                        maxLength={120}
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          livestream: { ...current.livestream, title: event.target.value },
+                        }))}
+                        value={content.livestream.title}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="livestream-intro">Intro line (optional)</FieldLabel>
+                      <Textarea
+                        id="livestream-intro"
+                        maxLength={500}
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          livestream: { ...current.livestream, intro: event.target.value },
+                        }))}
+                        rows={2}
+                        value={content.livestream.intro}
+                      />
+                    </Field>
+                    <Field>
                       <FieldLabel htmlFor="livestream-items-to-show">Past services to show in carousel</FieldLabel>
                       <Input
                         aria-describedby="livestream-count-help"
@@ -2677,8 +2907,66 @@ export function LandingPageBuilder({
                         ))}
                       </select>
                     </Field>
+                    {section === "events" && (
+                      <>
+                        <Field>
+                          <FieldLabel htmlFor="events-empty-message">No events message (optional)</FieldLabel>
+                          <Input
+                            id="events-empty-message"
+                            maxLength={200}
+                            onChange={(event) => setContent((current) => ({
+                              ...current,
+                              events: { ...current.events, emptyMessage: event.target.value },
+                            }))}
+                            placeholder="Leave empty to hide the section when there are no upcoming events"
+                            value={content.events.emptyMessage}
+                          />
+                        </Field>
+                        <div className="rounded-xl border border-border bg-muted/40 p-4">
+                          <p className="text-sm font-medium">Church Events</p>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            Create events, enable registration, and export participant lists in Events.
+                          </p>
+                          <a
+                            className="mt-3 inline-block text-sm font-semibold text-brand underline underline-offset-4"
+                            href="/admin/events"
+                            rel="noopener noreferrer"
+                            target="_blank"
+                          >
+                            Manage events (opens a new tab)
+                          </a>
+                        </div>
+                      </>
+                    )}
                     {section === "announcements" && (
                       <>
+                      <label className="inline-flex items-center gap-2 text-sm" htmlFor="announcements-chips-enabled">
+                        <input
+                          checked={content.announcements.chipsEnabled}
+                          className="size-4 accent-current"
+                          id="announcements-chips-enabled"
+                          onChange={(event) => setContent((current) => ({
+                            ...current,
+                            announcements: { ...current.announcements, chipsEnabled: event.target.checked },
+                          }))}
+                          type="checkbox"
+                        />
+                        Show category filter chips
+                      </label>
+                      <div className="rounded-xl border border-border bg-muted/40 p-4">
+                        <p className="text-sm font-medium">Church Announcements</p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          Create, categorize, and set optional expiry dates in Announcements.
+                        </p>
+                        <a
+                          className="mt-3 inline-block text-sm font-semibold text-brand underline underline-offset-4"
+                          href="/admin/announcements"
+                          rel="noopener noreferrer"
+                          target="_blank"
+                        >
+                          Manage announcements (opens a new tab)
+                        </a>
+                      </div>
                       <Field>
                         <FieldLabel htmlFor="announcements-pinned">Pin announcement to top</FieldLabel>
                         <select
@@ -2749,6 +3037,82 @@ export function LandingPageBuilder({
                       Published devotionals link to the existing devotionals page.
                     </FieldDescription>
                   </Field>
+                )}
+
+                {section === "prayerWall" && (
+                  <>
+                    <Field>
+                      <FieldLabel htmlFor="prayer-wall-title">Section title</FieldLabel>
+                      <Input
+                        id="prayer-wall-title"
+                        maxLength={120}
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          prayerWall: { ...current.prayerWall, title: event.target.value },
+                        }))}
+                        value={content.prayerWall.title}
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="prayer-wall-intro">Intro line (optional)</FieldLabel>
+                      <Textarea
+                        id="prayer-wall-intro"
+                        maxLength={500}
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          prayerWall: { ...current.prayerWall, intro: event.target.value },
+                        }))}
+                        rows={2}
+                        value={content.prayerWall.intro}
+                      />
+                    </Field>
+                    <label className="inline-flex items-center gap-2 text-sm" htmlFor="prayer-wall-show-wall">
+                      <input
+                        checked={content.prayerWall.showWall}
+                        className="size-4 accent-current"
+                        id="prayer-wall-show-wall"
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          prayerWall: { ...current.prayerWall, showWall: event.target.checked },
+                        }))}
+                        type="checkbox"
+                      />
+                      Show approved prayer wall next to the form
+                    </label>
+                    <Field>
+                      <FieldLabel htmlFor="prayer-wall-count">Requests to show</FieldLabel>
+                      <select
+                        className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                        id="prayer-wall-count"
+                        onChange={(event) => setContent((current) => ({
+                          ...current,
+                          prayerWall: {
+                            ...current.prayerWall,
+                            count: Number(event.target.value) as 3 | 6 | 9 | 12,
+                          },
+                        }))}
+                        value={content.prayerWall.count}
+                      >
+                        {[3, 6, 9, 12].map((count) => (
+                          <option key={count} value={count}>{count}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    <div className="rounded-xl border border-border bg-muted/40 p-4">
+                      <p className="text-sm font-medium">Prayer Request Moderation</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Approve shared requests and review private or reported requests.
+                      </p>
+                      <a
+                        className="mt-3 inline-block text-sm font-semibold text-brand underline underline-offset-4"
+                        href="/admin/prayer-requests"
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        Manage prayer requests (opens a new tab)
+                      </a>
+                    </div>
+                  </>
                 )}
 
                 {section === "contact" && (

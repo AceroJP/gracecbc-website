@@ -8,6 +8,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import Swal from "sweetalert2";
 import { beginRegistrationUploadsAction } from "@/app/(public)/registration-upload-actions";
@@ -149,6 +150,15 @@ function TurnstileChallenge({
   );
 }
 
+function subscribeRegistrationStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("gcbc-registration-updated", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("gcbc-registration-updated", onChange);
+  };
+}
+
 export function RegistrationForm({
   eventId,
   eventTitle,
@@ -165,20 +175,31 @@ export function RegistrationForm({
   isClosed: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const storageKey = `gcbc_registered_${eventId}`;
+  const isRegistered = useSyncExternalStore(
+    subscribeRegistrationStorage,
+    () => {
+      try {
+        return window.localStorage.getItem(storageKey) === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
 
   return (
     <Dialog onOpenChange={setOpen} open={open}>
       <DialogTrigger
-        className="mt-5"
-        render={<Button />}
+        render={<Button variant={isRegistered ? "outline" : "default"} />}
       >
-        Register for this event
+        {isRegistered ? "You're registered" : "Register"}
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Register for {eventTitle}</DialogTitle>
           <DialogDescription>
-            Complete the form below to register for this event.
+            Complete the form below to register for this event. We only use this to prepare for the event.
           </DialogDescription>
         </DialogHeader>
         {open &&
@@ -300,6 +321,12 @@ function RegistrationFormContent({
         confirmButtonText: "Okay",
       });
     } else if (state.status === "success" && previousState.current !== state) {
+      try {
+        window.localStorage.setItem(`gcbc_registered_${eventId}`, "1");
+        window.dispatchEvent(new Event("gcbc-registration-updated"));
+      } catch {
+        // Ignore storage errors in private browsing
+      }
       void Swal.fire({
         icon: "success",
         title: "Registration received",
@@ -308,7 +335,7 @@ function RegistrationFormContent({
       });
     }
     previousState.current = state;
-  }, [pending, state]);
+  }, [eventId, pending, state]);
 
   async function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     const pendingFiles = fields.flatMap((field) => {

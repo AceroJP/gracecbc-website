@@ -8,6 +8,7 @@ export const landingPageSectionKeys = [
   "announcements",
   "events",
   "devotionals",
+  "prayerWall",
   "contact",
 ] as const;
 
@@ -127,6 +128,16 @@ const buttonUrl = z
       /^https?:\/\//i.test(value),
     "Enter a site path or an http(s) URL.",
   );
+
+const emptyOrButtonUrl = z.union([z.literal(""), buttonUrl]);
+
+const planVisitOptionSchema = z.object({
+  when: text(200).default(""),
+  where: text(200).default(""),
+  expect: text(300).default(""),
+  buttonLabel: text(60).default(""),
+  buttonUrl: emptyOrButtonUrl.default(""),
+});
 
 const imageSchema = z.object({
   path: z.string().max(512).nullable(),
@@ -316,6 +327,7 @@ const defaultSectionBackgrounds = {
   announcements: defaultBackground,
   events: defaultBackground,
   devotionals: defaultBackground,
+  prayerWall: defaultBackground,
   contact: defaultBackground,
 };
 const defaultHeader = {
@@ -393,7 +405,7 @@ const defaultHeader = {
         children: [],
       },
     ],
-    planVisit: { label: "Plan a Visit", href: "/#contact", hidden: false },
+    planVisit: { label: "Plan a Visit", href: "/#plan-visit", hidden: false },
   },
 };
 const defaultFooter = {
@@ -408,10 +420,18 @@ const defaultFooter = {
 };
 
 const builderContentSchema = z.object({
-  sectionOrder: z.array(z.enum(landingPageSectionKeys)).length(8).refine(
+  sectionOrder: z.preprocess((value) => {
+    if (!Array.isArray(value)) return value;
+    if (value.includes("prayerWall")) return value;
+    const contactIdx = value.indexOf("contact");
+    if (contactIdx === -1) return [...value, "prayerWall"];
+    const next = [...value];
+    next.splice(contactIdx, 0, "prayerWall");
+    return next;
+  }, z.array(z.enum(landingPageSectionKeys)).length(landingPageSectionKeys.length).refine(
     (keys) => new Set(keys).size === landingPageSectionKeys.length,
     "Every section must appear once in the order.",
-  ),
+  )),
   header: z
     .preprocess((value) => {
       if (!value || typeof value !== "object" || Array.isArray(value)) return value;
@@ -444,13 +464,23 @@ const builderContentSchema = z.object({
     announcements: backgroundSchema.default(defaultBackground),
     events: backgroundSchema.default(defaultBackground),
     devotionals: backgroundSchema.default(defaultBackground),
+    prayerWall: backgroundSchema.default(defaultBackground),
     contact: backgroundSchema.default(defaultBackground),
   }).default(defaultSectionBackgrounds),
-  visibility: z.object(
+  visibility: z.preprocess((value) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return value;
+    const saved = value as Record<string, unknown>;
+    return saved.prayerWall === undefined ? { ...saved, prayerWall: false } : value;
+  }, z.object(
     Object.fromEntries(landingPageSectionKeys.map((key) => [key, z.boolean()])) as
       Record<LandingPageSectionKey, z.ZodBoolean>,
-  ),
+  )),
   hero: z.object({
+    eyebrow: text(80).default(""),
+    countdownEnabled: z.boolean().default(false),
+    serviceDay: z.union([z.literal(""), z.enum(["0", "1", "2", "3", "4", "5", "6"])]).default(""),
+    serviceTime: z.union([z.literal(""), z.string().trim().regex(/^\d{2}:\d{2}$/, "Use HH:MM format.")]).default(""),
+    countdownCaption: text(120).default(""),
     headline: text(160),
     subtext: text(1000),
     image: imageSchema,
@@ -458,6 +488,15 @@ const builderContentSchema = z.object({
       label: requiredText(60),
       url: buttonUrl,
     })).max(2),
+    planVisit: z.object({
+      heading: text(80).default("Plan your visit"),
+      inPerson: planVisitOptionSchema.default({ when: "", where: "", expect: "", buttonLabel: "Get directions", buttonUrl: "" }),
+      online: planVisitOptionSchema.default({ when: "", where: "", expect: "", buttonLabel: "Watch on YouTube", buttonUrl: "" }),
+    }).default({
+      heading: "Plan your visit",
+      inPerson: { when: "", where: "", expect: "", buttonLabel: "Get directions", buttonUrl: "" },
+      online: { when: "", where: "", expect: "", buttonLabel: "Watch on YouTube", buttonUrl: "" },
+    }),
   }),
   welcome: z.object({
     text: text(2000),
@@ -485,6 +524,8 @@ const builderContentSchema = z.object({
         : [],
     };
   }, z.object({
+    title: text(120).default("Latest service"),
+    intro: text(500).default(""),
     items: z.array(z.object({
       id: z.string().uuid(),
       url: videoUrl,
@@ -515,6 +556,7 @@ const builderContentSchema = z.object({
     intro: text(500),
     count: z.union([z.literal(3), z.literal(6), z.literal(9)]),
     pinnedId: z.string().uuid().nullable(),
+    chipsEnabled: z.boolean().default(true),
     cardSize: announcementCardSizeSchema.default(defaultAnnouncementCardSize),
     individualCardSizes: z.record(z.uuid(), announcementCardSizeSchema).default({}),
   }),
@@ -522,7 +564,16 @@ const builderContentSchema = z.object({
     title: text(120),
     intro: text(500),
     count: z.union([z.literal(3), z.literal(6), z.literal(9)]),
+    emptyMessage: text(200).default(""),
   }),
+  prayerWall: z
+    .object({
+      title: text(120).default("Prayer wall"),
+      intro: text(500).default(""),
+      showWall: z.boolean().default(true),
+      count: z.union([z.literal(3), z.literal(6), z.literal(9), z.literal(12)]).default(6),
+    })
+    .default({ title: "Prayer wall", intro: "", showWall: true, count: 6 }),
   about: landingPageAboutSchema,
 }).superRefine((content, context) => {
   const requiredWhenVisible: Array<[LandingPageSectionKey, boolean, string]> = [
@@ -630,20 +681,31 @@ const defaultLandingPageContent: LandingPageContent = {
     announcements: true,
     events: true,
     devotionals: false,
+    prayerWall: false,
     contact: false,
   },
   hero: {
+    eyebrow: "",
     headline: "",
     subtext: "",
+    countdownEnabled: false,
+    serviceDay: "",
+    serviceTime: "",
+    countdownCaption: "",
     image: { path: null, alt: "" },
     buttons: [],
+    planVisit: {
+      heading: "Plan your visit",
+      inPerson: { when: "", where: "", expect: "", buttonLabel: "Get directions", buttonUrl: "" },
+      online: { when: "", where: "", expect: "", buttonLabel: "Watch on YouTube", buttonUrl: "" },
+    },
   },
   welcome: {
     text: "",
     image: { path: null, alt: "" },
   },
   schedule: { title: "Worship schedule", intro: "", count: 20, appearance: defaultScheduleAppearance },
-  livestream: { items: [], itemsToShow: 9, videoWidth: 768 },
+  livestream: { title: "Latest service", intro: "", items: [], itemsToShow: 9, videoWidth: 768 },
   contact: {
     address: "",
     phone: "",
@@ -658,6 +720,7 @@ const defaultLandingPageContent: LandingPageContent = {
     intro: "",
     count: 3,
     pinnedId: null,
+    chipsEnabled: true,
     cardSize: defaultAnnouncementCardSize,
     individualCardSizes: {},
   },
@@ -665,6 +728,13 @@ const defaultLandingPageContent: LandingPageContent = {
     title: "Events",
     intro: "",
     count: 3,
+    emptyMessage: "",
+  },
+  prayerWall: {
+    title: "Prayer wall",
+    intro: "",
+    showWall: true,
+    count: 6,
   },
   about: {
     whoWeAre: {

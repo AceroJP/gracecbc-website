@@ -1,49 +1,98 @@
-import Image from "next/image";
-import { Mail, Map, MapPin, MessageCircle, Phone } from "lucide-react";
-import type { LandingPageContactKey, LandingPageContent } from "@/lib/landing-page";
+import { ExternalLink, Mail, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
+import type { LandingPageContent } from "@/lib/landing-page";
 
 type ContactDetailsProps = {
   contact: LandingPageContent["contact"];
-  imageUrls: Record<string, string | null>;
+  imageUrls?: Record<string, string | null>;
   sectionTextColor?: string;
 };
 
-export function ContactDetails({ contact, imageUrls, sectionTextColor }: ContactDetailsProps) {
-  const items = [
-    { key: "address", label: "Address", value: contact.address, href: "", icon: MapPin },
-    { key: "phone", label: "Phone", value: contact.phone, href: `tel:${contact.phone.replace(/[^\d+]/g, "")}`, icon: Phone },
-    { key: "email", label: "Email", value: contact.email, href: `mailto:${contact.email}`, icon: Mail },
-    { key: "mapUrl", label: "Map", value: contact.mapUrl ? "Open map" : "", href: contact.mapUrl, icon: Map },
-    { key: "facebookUrl", label: "Facebook", value: contact.facebookUrl ? "Visit Facebook" : "", href: contact.facebookUrl, icon: MessageCircle },
-  ] satisfies Array<{ key: LandingPageContactKey; label: string; value: string; href: string; icon: typeof MapPin }>;
+export function ContactDetails({ contact, sectionTextColor }: ContactDetailsProps) {
+  const cleanPhone = contact.phone.replace(/[^\d+]/g, "");
+  const buttons = [
+    {
+      key: "mapUrl",
+      label: "Get directions",
+      href: contact.mapUrl,
+      icon: Navigation,
+      primary: true,
+      external: true,
+    },
+    {
+      key: "phone",
+      label: "Call us",
+      href: contact.phone ? `tel:${cleanPhone}` : "",
+      icon: Phone,
+      primary: false,
+      external: false,
+    },
+    {
+      key: "email",
+      label: "Email us",
+      href: contact.email ? `mailto:${contact.email}` : "",
+      icon: Mail,
+      primary: false,
+      external: false,
+    },
+    {
+      key: "facebookUrl",
+      label: "Facebook",
+      href: contact.facebookUrl,
+      icon: MessageCircle,
+      primary: false,
+      external: true,
+    },
+  ].filter((btn) => Boolean(btn.href));
 
   return (
-    <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
-      {items.filter((item) => item.value).map(({ key, label, value, href, icon: Icon }) => {
-        const appearance = contact.appearance[key];
-        const imageUrl = appearance.image.path ? imageUrls[`contact:${key}`] : null;
-        const content = (
-          <>
-            {imageUrl ? (
-              <Image alt="" aria-hidden="true" className="size-6 shrink-0 object-contain" height={24} src={imageUrl} unoptimized width={24} />
-            ) : <Icon aria-hidden="true" className="size-6 shrink-0" />}
-            <div className="min-w-0">
-              <p className="font-semibold">{label}</p>
-              <p className="mt-1 break-words text-sm leading-6 [overflow-wrap:anywhere]">{value}</p>
-            </div>
-          </>
-        );
-        const external = key === "mapUrl" || key === "facebookUrl";
-        return (
-          <div className="min-w-0 rounded-xl border border-current/20 text-foreground" key={key} style={{ color: appearance.textColor || sectionTextColor || undefined }}>
-            {href ? (
-              <a className="flex min-h-20 items-start gap-3 rounded-xl p-4 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2" href={href} rel={external ? "noopener noreferrer" : undefined} target={external ? "_blank" : undefined}>
-                {content}
-              </a>
-            ) : <div className="flex min-h-20 items-start gap-3 p-4">{content}</div>}
-          </div>
-        );
-      })}
+    <div className="mt-4 flex flex-col gap-5" style={{ color: sectionTextColor || undefined }}>
+      {contact.address && (
+        <p className="flex items-start gap-2 text-sm leading-6 text-muted-foreground sm:text-base">
+          <MapPin aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand" />
+          <span>{contact.address}</span>
+        </p>
+      )}
+
+      {contact.mapUrl && (
+        <a
+          className="group flex min-h-44 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-brand/10 p-6 text-center transition hover:border-brand/50 hover:bg-brand/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          href={contact.mapUrl}
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          <span className="flex size-11 items-center justify-center rounded-full bg-brand text-white shadow-sm transition-transform group-hover:scale-105">
+            <MapPin aria-hidden="true" className="size-5" />
+          </span>
+          <span className="text-sm font-medium text-foreground">
+            Map preview • Tap to open directions
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            Open in maps
+            <ExternalLink aria-hidden="true" className="size-3" />
+          </span>
+        </a>
+      )}
+
+      {buttons.length > 0 && (
+        <div className="flex flex-wrap gap-3">
+          {buttons.map(({ key, label, href, icon: Icon, primary, external }) => (
+            <a
+              className={
+                primary
+                  ? "inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  : "inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-5 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              }
+              href={href}
+              key={key}
+              rel={external ? "noopener noreferrer" : undefined}
+              target={external ? "_blank" : undefined}
+            >
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              {label}
+            </a>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

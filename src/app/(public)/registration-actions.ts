@@ -332,6 +332,7 @@ export async function submitRegistrationAction(
       p_event_id: eventId,
       p_answers: answers,
       p_form_snapshot: fields,
+      p_attendees: 1,
     })
     .single();
 

@@ -118,6 +118,7 @@ export async function saveLivestreamDraftAction(
     service_time: parsed.data.service_time,
     speaker: parsed.data.speaker,
     passage: parsed.data.passage,
+    passage_text: parsed.data.passage_text,
     duration_label: parsed.data.duration_label,
     service_flow: cleanedFlow,
     updated_at: now,

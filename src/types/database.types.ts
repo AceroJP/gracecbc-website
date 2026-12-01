@@ -18,6 +18,7 @@ export type Database = {
           service_time: string;
           speaker: string;
           passage: string;
+          passage_text: string;
           is_live: boolean;
           is_published: boolean;
           duration_label: string;
@@ -35,6 +36,7 @@ export type Database = {
           service_time?: string;
           speaker?: string;
           passage?: string;
+          passage_text?: string;
           is_live?: boolean;
           is_published?: boolean;
           duration_label?: string;
@@ -52,6 +54,7 @@ export type Database = {
           service_time?: string;
           speaker?: string;
           passage?: string;
+          passage_text?: string;
           is_live?: boolean;
           is_published?: boolean;
           duration_label?: string;
@@ -77,6 +80,42 @@ export type Database = {
         Update: {
           id?: boolean;
           youtube_channel_url?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      prayer_requests: {
+        Row: {
+          id: string;
+          request_text: string;
+          first_name: string;
+          is_private: boolean;
+          status: string;
+          praying_count: number;
+          reported_count: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          request_text: string;
+          first_name?: string;
+          is_private?: boolean;
+          status?: string;
+          praying_count?: number;
+          reported_count?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          request_text?: string;
+          first_name?: string;
+          is_private?: boolean;
+          status?: string;
+          praying_count?: number;
+          reported_count?: number;
+          created_at?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -156,6 +195,7 @@ export type Database = {
           categories: string[];
           background_path: string | null;
           background_name: string | null;
+          expires_at: string | null;
           archived_at: string | null;
           created_at: string;
           updated_at: string;
@@ -171,6 +211,7 @@ export type Database = {
           categories?: string[];
           background_path?: string | null;
           background_name?: string | null;
+          expires_at?: string | null;
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -186,6 +227,7 @@ export type Database = {
           categories?: string[];
           background_path?: string | null;
           background_name?: string | null;
+          expires_at?: string | null;
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -203,8 +245,10 @@ export type Database = {
           ends_at: string | null;
           location: string;
           registration_enabled: boolean;
+          registration_open: boolean;
           registration_fields: Json;
           registration_deadline: string | null;
+          registration_closes_at: string | null;
           registration_capacity: number | null;
           archived_at: string | null;
           created_at: string;
@@ -220,8 +264,10 @@ export type Database = {
           ends_at?: string | null;
           location: string;
           registration_enabled?: boolean;
+          registration_open?: boolean;
           registration_fields?: Json;
           registration_deadline?: string | null;
+          registration_closes_at?: string | null;
           registration_capacity?: number | null;
           archived_at?: string | null;
           created_at?: string;
@@ -237,8 +283,10 @@ export type Database = {
           ends_at?: string | null;
           location?: string;
           registration_enabled?: boolean;
+          registration_open?: boolean;
           registration_fields?: Json;
           registration_deadline?: string | null;
+          registration_closes_at?: string | null;
           registration_capacity?: number | null;
           archived_at?: string | null;
           created_at?: string;
@@ -253,6 +301,8 @@ export type Database = {
           answers: Json;
           form_snapshot: Json;
           submitted_at: string;
+          attendees: number;
+          checked_in_at: string | null;
         };
         Insert: {
           id?: string;
@@ -260,6 +310,8 @@ export type Database = {
           answers: Json;
           form_snapshot: Json;
           submitted_at?: string;
+          attendees?: number;
+          checked_in_at?: string | null;
         };
         Update: {
           id?: string;
@@ -267,6 +319,8 @@ export type Database = {
           answers?: Json;
           form_snapshot?: Json;
           submitted_at?: string;
+          attendees?: number;
+          checked_in_at?: string | null;
         };
         Relationships: [
           {
@@ -536,11 +590,29 @@ export type Database = {
           p_event_id: string;
           p_answers: Json;
           p_form_snapshot: Json;
+          p_attendees?: number;
         };
         Returns: {
           status: string;
           registration_id: string | null;
         }[];
+      };
+      consume_prayer_rate_limit: {
+        Args: {
+          p_action_key: string;
+          p_request_hash: string;
+          p_bucket_start: string;
+          p_limit: number;
+        };
+        Returns: boolean;
+      };
+      increment_prayer_praying: {
+        Args: { p_id: string };
+        Returns: number | null;
+      };
+      report_prayer_request: {
+        Args: { p_id: string };
+        Returns: boolean;
       };
       consume_devotional_rate_limit: {
         Args: {

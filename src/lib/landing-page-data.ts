@@ -6,6 +6,7 @@ import { landingPageContactKeys, landingPageSectionKeys, type LandingPageContent
 import type { PublicAnnouncement } from "@/components/public/announcement-viewer";
 import { isMissingWorshipSchedulesTable, legacyScheduleRowsSchema } from "@/lib/worship-schedules";
 import { isMissingLivestreamsTable, isStreamPubliclyVisible } from "@/lib/livestreams";
+import { isMissingPrayerRequestsTable } from "@/lib/prayer-requests";
 
 export async function getLandingPageData() {
   const turnstileSiteKey = getOptionalTurnstileSiteKey();
@@ -17,11 +18,12 @@ export async function getLandingPageData() {
     { data: devotionals, count: devotionalCount, error: devotionalsError },
     { data: livestreams, error: livestreamsError },
     { data: livestreamSettings, error: livestreamSettingsError },
+    { data: prayerRequests, error: prayerRequestsError },
   ] = await Promise.all([
     supabase
       .from("events")
       .select(
-        "id, title, description, event_date, end_date, starts_at, ends_at, location, registration_enabled, registration_fields, registration_deadline",
+        "id, title, description, event_date, end_date, starts_at, ends_at, location, registration_enabled, registration_open, registration_fields, registration_deadline, registration_closes_at, registration_capacity",
       )
       .is("archived_at", null)
       .order("event_date", { ascending: true })
@@ -35,7 +37,7 @@ export async function getLandingPageData() {
     supabase
       .from("announcements")
       .select(
-        "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, created_at",
+        "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, expires_at, created_at",
       )
       .is("archived_at", null)
       .order("created_at", { ascending: false }),
@@ -49,7 +51,7 @@ export async function getLandingPageData() {
     supabase
       .from("livestreams")
       .select(
-        "id, title, youtube_url, service_date, service_time, speaker, passage, is_live, is_published, duration_label, sort_order",
+        "id, title, youtube_url, service_date, service_time, speaker, passage, passage_text, is_live, is_published, duration_label, service_flow, sort_order",
       )
       .is("archived_at", null)
       .order("service_date", { ascending: false, nullsFirst: false })
@@ -60,6 +62,13 @@ export async function getLandingPageData() {
       .select("youtube_channel_url")
       .eq("id", true)
       .maybeSingle(),
+    supabase
+      .from("prayer_requests")
+      .select("id, request_text, first_name, praying_count, created_at")
+      .eq("status", "approved")
+      .eq("is_private", false)
+      .order("created_at", { ascending: false })
+      .limit(24),
   ]);
 
   if (eventsError) {
@@ -68,24 +77,57 @@ export async function getLandingPageData() {
   if (schedulesError && !isMissingWorshipSchedulesTable(schedulesError)) {
     throw new Error("Unable to load public worship schedules.", { cause: schedulesError });
   }
+  let resolvedAnnouncements = announcements;
   if (announcementsError) {
-    throw new Error("Unable to load public announcements.", {
-      cause: announcementsError,
-    });
+    if (announcementsError.code === "42703") {
+      const { data: fallbackAnnouncements, error: fallbackError } = await supabase
+        .from("announcements")
+        .select(
+          "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, created_at",
+        )
+        .is("archived_at", null)
+        .order("created_at", { ascending: false });
+      if (fallbackError) {
+        throw new Error("Unable to load public announcements.", {
+          cause: fallbackError,
+        });
+      }
+      resolvedAnnouncements = (fallbackAnnouncements ?? []).map((item) => ({
+        ...item,
+        expires_at: null,
+      }));
+    } else {
+      throw new Error("Unable to load public announcements.", {
+        cause: announcementsError,
+      });
+    }
   }
   if (devotionalsError) {
     throw new Error("Unable to load public devotionals.", { cause: devotionalsError });
   }
-  if (livestreamsError && !isMissingLivestreamsTable(livestreamsError)) {
+  if (
+    livestreamsError &&
+    !isMissingLivestreamsTable(livestreamsError) &&
+    livestreamsError.code !== "42703"
+  ) {
     throw new Error("Unable to load public livestreams.", { cause: livestreamsError });
   }
-  if (livestreamSettingsError && !isMissingLivestreamsTable(livestreamSettingsError)) {
+  if (
+    livestreamSettingsError &&
+    !isMissingLivestreamsTable(livestreamSettingsError) &&
+    livestreamSettingsError.code !== "42703"
+  ) {
     throw new Error("Unable to load livestream settings.", {
       cause: livestreamSettingsError,
     });
   }
+  if (prayerRequestsError && !isMissingPrayerRequestsTable(prayerRequestsError)) {
+    throw new Error("Unable to load prayer requests.", {
+      cause: prayerRequestsError,
+    });
+  }
 
-  const publicLivestreams = (livestreams ?? []).filter((stream) =>
+  const publicLivestreams = (livestreamsError ? [] : livestreams ?? []).filter((stream) =>
     isStreamPubliclyVisible(stream),
   );
 
@@ -101,9 +143,15 @@ export async function getLandingPageData() {
     publicSchedules = parsedRows.data.map((row) => ({ id: row.id, day: row.day, time: row.time, service_name: row.serviceName, note: row.note }));
   }
 
+  const manilaToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+  }).format(new Date());
+
   const storage = supabase.storage.from(announcementBucket);
   const publicAnnouncements: (PublicAnnouncement & { created_at: string; displayDate: string })[] =
-    announcements.map((announcement) => ({
+    (resolvedAnnouncements ?? [])
+      .filter((announcement) => !announcement.expires_at || announcement.expires_at >= manilaToday)
+      .map((announcement) => ({
       id: announcement.id,
       title: announcement.title,
       body: announcement.body,
@@ -129,16 +177,22 @@ export async function getLandingPageData() {
       created_at: announcement.created_at,
       displayDate: formatAnnouncementDate(announcement.created_at),
     }));
+  const upcomingEvents = (events ?? []).filter(
+    (event) => (event.end_date ?? event.event_date) >= manilaToday,
+  );
+
   return {
-    events,
+    events: upcomingEvents,
     schedules: publicSchedules,
     publicAnnouncements,
     devotionals: devotionals ?? [],
     devotionalCount,
     livestreams: publicLivestreams,
     livestreamChannelUrl: livestreamSettings?.youtube_channel_url ?? "",
+    prayerRequests: prayerRequests ?? [],
     turnstileSiteKey,
-    today: new Date().toISOString().slice(0, 10),
+    today: manilaToday,
+    nowMs: Date.now(),
   };
 }
 

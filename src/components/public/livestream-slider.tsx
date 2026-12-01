@@ -4,9 +4,11 @@ import {
   BookOpen,
   Calendar,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  ListOrdered,
   Play,
   Share2,
   User,
@@ -24,6 +26,7 @@ import {
   formatServiceDate,
   getYouTubeThumbnailUrl,
   isFutureServiceDateTime,
+  parseServiceFlow,
   type Livestream,
 } from "@/lib/livestreams";
 
@@ -36,9 +39,11 @@ export type PublicLivestream = Pick<
   | "service_time"
   | "speaker"
   | "passage"
+  | "passage_text"
   | "is_live"
   | "is_published"
   | "duration_label"
+  | "service_flow"
   | "sort_order"
 >;
 
@@ -66,6 +71,7 @@ export function LivestreamSlider({
   const [startIndex, setStartIndex] = useState(0);
   const [selectedStream, setSelectedStream] = useState<PublicLivestream | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [passageOpen, setPassageOpen] = useState(false);
   const isDesktop = useSyncExternalStore(
     subscribeToDesktopWidth,
     isDesktopWidth,
@@ -84,6 +90,13 @@ export function LivestreamSlider({
   const isFeaturedUpcoming =
     !featured.is_live &&
     isFutureServiceDateTime(featured.service_date, featured.service_time);
+
+  const serviceFlow = parseServiceFlow(featured.service_flow).filter(
+    (seg) => seg.label.trim() && seg.time.trim(),
+  );
+  const hasPassageCard = Boolean(featured.passage.trim());
+  const hasPassageText = Boolean(featured.passage_text.trim());
+  const hasSideCards = hasPassageCard || serviceFlow.length > 0;
 
   // Past services carousel (excluding the featured stream)
   const pastStreams = livestreams
@@ -120,113 +133,210 @@ export function LivestreamSlider({
 
   return (
     <div className="flex w-full flex-col gap-10">
-      {/* Featured Stream (Live / Upcoming / Latest) */}
-      <div className="mx-auto w-full" style={{ maxWidth: settings.videoWidth }}>
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            {featured.is_live ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-xs font-semibold tracking-wide text-white shadow-sm">
-                <span className="size-2 animate-pulse rounded-full bg-white motion-reduce:animate-none" />
-                LIVE NOW
-              </span>
-            ) : isFeaturedUpcoming ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-xs font-semibold tracking-wide text-white">
-                <Calendar className="size-3.5" />
-                UPCOMING
-              </span>
-            ) : (
-              <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                Latest Service
-              </span>
-            )}
-            <span className="text-sm text-muted-foreground">
-              {formatServiceDate(featured.service_date, featured.service_time)}
-            </span>
-          </div>
+      {/* Section Header */}
+      {(settings.title || settings.intro) && (
+        <div className="max-w-2xl">
+          <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">
+            {featured.is_live
+              ? "Live now"
+              : isFeaturedUpcoming
+                ? "Upcoming service"
+                : "Latest service"}{" "}
+            • {formatServiceDate(featured.service_date, featured.service_time)}
+          </p>
+          {settings.title && (
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              {settings.title}
+            </h2>
+          )}
+          {settings.intro && (
+            <p className="mt-2 text-base leading-7 text-muted-foreground">
+              {settings.intro}
+            </p>
+          )}
+        </div>
+      )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-background/80 px-3.5 text-xs font-medium text-foreground transition hover:bg-muted"
-              onClick={() => void handleShare(featured)}
-              type="button"
-            >
-              {copiedId === featured.id ? (
-                <>
-                  <Check className="size-3.5 text-emerald-600" />
-                  Link copied
-                </>
+      {/* Featured Player Stage + Side Cards */}
+      <div
+        className={`grid grid-cols-1 gap-6 ${hasSideCards ? "lg:grid-cols-[1.35fr_0.65fr]" : ""}`}
+      >
+        <div className="w-full" style={{ maxWidth: hasSideCards ? undefined : settings.videoWidth }}>
+          <div className="relative">
+            {featuredEmbedUrl ? (
+              <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-lg">
+                <iframe
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  className="size-full"
+                  loading="lazy"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  src={featuredEmbedUrl}
+                  title={featured.title}
+                />
+              </div>
+            ) : (
+              <div className="flex aspect-video w-full items-center justify-center rounded-2xl border border-border bg-muted/40 p-6 text-center">
+                <a
+                  className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-4"
+                  href={fallbackLiveUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Watch livestream on YouTube
+                </a>
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2.5">
+              {featured.is_live ? (
+                <span
+                  aria-live="polite"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-xs font-semibold tracking-wide text-white shadow-sm"
+                >
+                  <span className="size-2 animate-pulse rounded-full bg-white motion-reduce:animate-none" />
+                  LIVE NOW
+                </span>
+              ) : isFeaturedUpcoming ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3 py-1 text-xs font-semibold tracking-wide text-white">
+                  <Calendar className="size-3.5" />
+                  Upcoming
+                </span>
               ) : (
-                <>
-                  <Share2 className="size-3.5" />
-                  Share
-                </>
+                <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                  Latest replay
+                </span>
               )}
-            </button>
-            <a
-              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-background/80 px-3.5 text-xs font-medium text-foreground transition hover:bg-muted"
-              href={featured.youtube_url || fallbackLiveUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              <ExternalLink className="size-3.5" />
-              Watch on YouTube
-            </a>
-            {cleanChannelUrl && (
+              <h3 className="text-lg font-semibold tracking-tight sm:text-xl">
+                {featured.title}
+              </h3>
+            </div>
+
+            {(featured.speaker || featured.passage) && (
+              <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                {featured.speaker && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <User className="size-3.5" />
+                    {featured.speaker}
+                  </span>
+                )}
+                {featured.passage && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen className="size-3.5" />
+                    {featured.passage}
+                  </span>
+                )}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-2">
               <a
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand px-3.5 text-xs font-semibold text-white transition hover:bg-brand/90"
-                href={cleanChannelUrl}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-white transition hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                href={featured.youtube_url || fallbackLiveUrl}
                 rel="noopener noreferrer"
                 target="_blank"
               >
-                Subscribe
+                <ExternalLink className="size-3.5" />
+                Watch on YouTube
               </a>
-            )}
+              {cleanChannelUrl && (
+                <a
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-background/80 px-4 text-xs font-medium text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  href={cleanChannelUrl}
+                  rel="noopener noreferrer"
+                  target="_blank"
+                >
+                  Subscribe
+                </a>
+              )}
+              <button
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-background/80 px-4 text-xs font-medium text-foreground transition hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                onClick={() => void handleShare(featured)}
+                type="button"
+              >
+                {copiedId === featured.id ? (
+                  <>
+                    <Check className="size-3.5 text-emerald-600" />
+                    Link copied
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="size-3.5" />
+                    Share
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
-        <h2 className="mb-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-          {featured.title}
-        </h2>
-
-        {(featured.speaker || featured.passage) && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {featured.speaker && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1 text-xs font-medium text-foreground">
-                <User className="size-3.5" />
-                {featured.speaker}
-              </span>
+        {/* Side Cards: Today's passage & Service flow */}
+        {hasSideCards && (
+          <div className="flex flex-col gap-4">
+            {hasPassageCard && (
+              <div className="rounded-2xl border border-border bg-card p-5">
+                {hasPassageText ? (
+                  <>
+                    <button
+                      aria-expanded={passageOpen}
+                      className="flex w-full items-start justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      onClick={() => setPassageOpen((open) => !open)}
+                      type="button"
+                    >
+                      <div>
+                        <p className="text-[11px] font-semibold tracking-wider text-brand uppercase">
+                          Today&apos;s passage • {featured.passage}
+                        </p>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          {passageOpen
+                            ? "Tap to hide verse text."
+                            : "Tap to read along while you watch."}
+                        </p>
+                      </div>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform ${
+                          passageOpen ? "rotate-180" : ""
+                        }`}
+                      />
+                    </button>
+                    {passageOpen && (
+                      <p className="mt-3 border-t border-border pt-3 whitespace-pre-line text-sm leading-6 text-foreground">
+                        {featured.passage_text}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wider text-brand uppercase">
+                      Today&apos;s passage
+                    </p>
+                    <p className="mt-1 text-sm font-medium text-foreground">
+                      {featured.passage}
+                    </p>
+                  </div>
+                )}
+              </div>
             )}
-            {featured.passage && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/70 px-3 py-1 text-xs font-medium text-foreground">
-                <BookOpen className="size-3.5" />
-                {featured.passage}
-              </span>
-            )}
-          </div>
-        )}
 
-        {featuredEmbedUrl ? (
-          <div className="aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-lg">
-            <iframe
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-              allowFullScreen
-              className="size-full"
-              loading="lazy"
-              referrerPolicy="strict-origin-when-cross-origin"
-              src={featuredEmbedUrl}
-              title={featured.title}
-            />
-          </div>
-        ) : (
-          <div className="py-4">
-            <a
-              className="inline-flex min-h-11 items-center rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand/90 focus-visible:outline-2 focus-visible:outline-offset-4"
-              href={fallbackLiveUrl}
-              rel="noopener noreferrer"
-              target="_blank"
-            >
-              Watch livestream on YouTube
-            </a>
+            {serviceFlow.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-5">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-brand uppercase">
+                  <ListOrdered aria-hidden="true" className="size-3.5" />
+                  Service flow
+                </p>
+                <ol className="mt-3 flex flex-col gap-2 text-sm">
+                  {serviceFlow.map((segment) => (
+                    <li className="flex items-baseline gap-2.5" key={segment.id}>
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        {segment.time}
+                      </span>
+                      <span className="text-foreground">{segment.label}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
           </div>
         )}
       </div>

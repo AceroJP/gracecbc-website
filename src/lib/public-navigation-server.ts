@@ -15,7 +15,7 @@ export async function getPublicNavigationAvailability(): Promise<PublicNavigatio
     { data: livestreams, error: livestreamsError },
   ] = await Promise.all([
     supabase.from("announcements").select("id").is("archived_at", null).limit(1),
-    supabase.from("events").select("id").is("archived_at", null).limit(1),
+    supabase.from("events").select("id, event_date, end_date").is("archived_at", null),
     supabase.from("worship_schedules").select("id").is("archived_at", null).limit(1),
     supabase
       .from("livestreams")
@@ -50,9 +50,16 @@ export async function getPublicNavigationAvailability(): Promise<PublicNavigatio
     throw new Error("Unable to check livestreams for navigation.", { cause: livestreamsError });
   }
 
+  const manilaToday = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+  }).format(new Date());
+  const upcomingEventsAvailable = (events ?? []).some(
+    (event) => (event.end_date ?? event.event_date) >= manilaToday,
+  );
+
   return {
     announcements: (announcements ?? []).length > 0,
-    events: (events ?? []).length > 0,
+    events: upcomingEventsAvailable,
     schedules: schedulesAvailable,
     livestreams: livestreamsAvailable,
   };

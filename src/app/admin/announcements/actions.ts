@@ -84,6 +84,7 @@ const contentSchema = z.object({
     ),
   presentation: presentationSchema.nullable().optional(),
   background: fileReferenceSchema.nullable().optional(),
+  expires_at: z.union([z.literal(""), z.iso.date()]).nullable().optional(),
 });
 
 function isValidAnnouncementPath(path: string, announcementId: string) {
@@ -554,6 +555,7 @@ export async function createAnnouncementAction(
     slide_names: presentation?.slide_names ?? [],
     background_path: background?.path ?? null,
     background_name: background ? safeFileName(background.name) : null,
+    ...(parsed.data.expires_at ? { expires_at: parsed.data.expires_at } : {}),
   });
   if (error) {
     console.error("Unable to create announcement.", error);
@@ -653,6 +655,9 @@ export async function updateAnnouncementAction(
               ? safeFileName(background.name)
               : null,
           }),
+      ...(parsed.data.expires_at
+        ? { expires_at: parsed.data.expires_at }
+        : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id.data)

@@ -178,6 +178,18 @@ function AnnouncementForm({
             rows={4}
           />
         </Field>
+        <Field>
+          <FieldLabel htmlFor={`${prefix}-expires-at`}>Expires on (optional)</FieldLabel>
+          <Input
+            defaultValue={announcement?.expires_at ?? ""}
+            id={`${prefix}-expires-at`}
+            name="expires_at"
+            type="date"
+          />
+          <FieldDescription>
+            Optional. After this date, the announcement hides automatically from the public homepage.
+          </FieldDescription>
+        </Field>
         <FieldSet>
           <FieldLegend variant="label">Announcement labels</FieldLegend>
           <FieldGroup className="grid gap-3 sm:grid-cols-2">
@@ -766,6 +778,7 @@ export function AnnouncementManager({
       const content = {
         title: String(formData.get("title") ?? ""),
         body: String(formData.get("body") ?? ""),
+        expires_at: String(formData.get("expires_at") ?? "") || null,
         categories: changes.categories,
         presentation,
         background,

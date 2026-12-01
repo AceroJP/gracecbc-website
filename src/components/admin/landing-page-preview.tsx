@@ -84,7 +84,11 @@ export function LandingPagePreview({
         imageUrls={draft.imageUrls}
         landingPage={draft.content}
       />
-      <PublicFooter footer={draft.content.footer} />
+      <PublicFooter
+        contact={draft.content.contact}
+        footer={draft.content.footer}
+        navigation={navigation}
+      />
     </>
   );
 }

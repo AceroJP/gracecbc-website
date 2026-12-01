@@ -1,45 +1,31 @@
 "use client";
-import { BookOpenText, CalendarDays, Clock3, Cross, ArrowUpRight, MapPin } from "lucide-react";
+import { BookOpenText, Clock3, ArrowUpRight, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { cn } from "cn";
 import type { CSSProperties } from "react";
 import { formatEventDateRange, formatEventTime } from "@/lib/events";
-import { getAnnouncementCategoryLabel } from "@/lib/announcements";
 import { parseRegistrationFields } from "@/lib/registration";
 import { getLandingPageFontFamily, getLandingPageTypographyStyleVariables, landingPageContactKeys, type LandingPageBackgroundStyleVariables, type LandingPageSectionKey, type LandingPageTypographyStyleVariables, type LandingPageContent, type ScheduleTextStyle } from "@/lib/landing-page";
 import type { getLandingPageData } from "@/lib/landing-page-data";
+import { AnnouncementsSection } from "@/components/public/announcements-section";
 import { ContactDetails } from "@/components/public/contact-details";
+import { HeroCountdown } from "@/components/public/hero-countdown";
 import { LivestreamSlider } from "@/components/public/livestream-slider";
+import { PlanVisitCard } from "@/components/public/plan-visit-card";
+import { PrayerWallSection } from "@/components/public/prayer-wall-section";
 import { RegistrationForm } from "@/components/public/registration-form";
-import { AnnouncementViewer } from "@/components/public/announcement-viewer";
 
 type Props = { landingPage: LandingPageContent; imageUrls: Record<string, string | null>; data: Awaited<ReturnType<typeof getLandingPageData>>; show?: string };
 export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
-  const { events, schedules, publicAnnouncements, devotionals, devotionalCount, livestreams, livestreamChannelUrl, turnstileSiteKey, today } = data;
+  const { events, schedules, publicAnnouncements, devotionals, devotionalCount, livestreams, livestreamChannelUrl, prayerRequests, turnstileSiteKey, today, nowMs } = data;
   const params = { show };
-  const sortedAnnouncements = [...publicAnnouncements].sort((a, b) => {
-    if (a.id === landingPage.announcements.pinnedId) return -1;
-    if (b.id === landingPage.announcements.pinnedId) return 1;
-    return 0;
-  });
-  const visibleAnnouncements =
-    params.show === "announcements"
-      ? sortedAnnouncements
-      : sortedAnnouncements.slice(0, landingPage.announcements.count);
-  const announcementCardSize = (id: string) => {
-    const individual = landingPage.announcements.individualCardSizes[id];
-    return {
-      width: individual?.width ?? landingPage.announcements.cardSize.width,
-      height: individual?.height ?? landingPage.announcements.cardSize.height,
-    };
-  };
-  const customAnnouncementWidth = visibleAnnouncements.some((announcement) => announcementCardSize(announcement.id).width !== null);
-  const customAnnouncementHeight = visibleAnnouncements.some((announcement) => announcementCardSize(announcement.id).height !== null);
+  const upcomingEvents = events.filter(
+    (event) => (event.end_date ?? event.event_date) >= today,
+  );
   const visibleEvents =
     params.show === "events"
-      ? events
-      : events.slice(0, landingPage.events.count);
+      ? upcomingEvents
+      : upcomingEvents.slice(0, landingPage.events.count);
   const publicDevotionals = devotionals.slice(0, landingPage.devotionals.count);
   const imageUrl = (slot: string, path: string | null) => path ? imageUrls[slot] ?? null : null;
   const sectionBackgroundStyle = (
@@ -101,9 +87,10 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
     landingPage.visibility.livestream && landingPage.livestream.itemsToShow > 0 && livestreams.length > 0;
   const hasAnnouncements =
     landingPage.visibility.announcements && publicAnnouncements.length > 0;
-  const hasEvents = landingPage.visibility.events && events.length > 0;
+  const hasEvents = landingPage.visibility.events && (upcomingEvents.length > 0 || Boolean(landingPage.events.emptyMessage.trim()));
   const hasDevotionals =
     landingPage.visibility.devotionals && publicDevotionals.length > 0;
+  const hasPrayerWall = landingPage.visibility.prayerWall;
   const hasContact =
     landingPage.visibility.contact &&
     Boolean(
@@ -125,52 +112,93 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
         style={{ order: landingPage.sectionOrder.indexOf("hero"), ...sectionBackgroundStyle("hero") }}
       >
         <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_75%_15%,rgba(147,197,190,0.2),transparent_38%),linear-gradient(125deg,transparent_45%,rgba(10,31,38,0.32))]" />
-        <div
-          className={`mx-auto grid max-w-7xl items-center gap-14 px-6 py-24 sm:px-10 lg:px-12 lg:py-32 ${heroImageUrl ? "lg:grid-cols-[1.15fr_0.85fr]" : ""}`}
-          style={{ minHeight: landingPage.sectionBackgrounds.hero.minHeight || undefined, ...sectionContentStyle("hero") }}
-        >
-          <div className="max-w-2xl">
-            <h1 className="text-5xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl">
-              {landingPage.hero.headline}
-            </h1>
-            {landingPage.hero.subtext && (
-              <p className="mt-6 max-w-xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
-                {landingPage.hero.subtext}
-              </p>
-            )}
-            {landingPage.hero.buttons.length > 0 && (
-              <div className="mt-9 flex flex-wrap gap-3">
-              {landingPage.hero.buttons.map((button, index) => (
-                <Link
-                  className={
-                    index === 0
-                      ? "inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand transition-colors hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                      : "inline-flex min-h-12 items-center rounded-full border border-white/35 px-6 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-                  }
-                  href={button.url}
-                  key={`${button.label}-${index}`}
-                >
-                  {button.label}
-                  {index === 0 && <ArrowUpRight aria-hidden="true" className="size-4" />}
-                </Link>
-              ))}
-              </div>
-            )}
-          </div>
+        {(() => {
+          const liveStream = livestreams.find((stream) => stream.is_live);
+          const hasPlanVisit = Boolean(
+            landingPage.hero.planVisit.inPerson.when.trim() ||
+              landingPage.hero.planVisit.inPerson.where.trim() ||
+              landingPage.contact.address.trim() ||
+              landingPage.hero.planVisit.inPerson.expect.trim() ||
+              landingPage.hero.planVisit.online.when.trim() ||
+              landingPage.hero.planVisit.online.where.trim() ||
+              landingPage.hero.planVisit.online.expect.trim(),
+          );
+          const hasRightColumn = hasPlanVisit || Boolean(heroImageUrl);
 
-          {heroImageUrl && (
-            <div className="relative hidden min-h-80 overflow-hidden rounded-[2rem] border border-white/15 bg-white/5 shadow-2xl shadow-black/10 lg:block">
-              <Image
-                alt={landingPage.hero.image.alt}
-                className="object-cover"
-                fill
-                sizes="(min-width: 1024px) 40vw, 100vw"
-                src={heroImageUrl}
-                unoptimized
-              />
+          return (
+            <div
+              className={`mx-auto grid max-w-7xl items-center gap-10 px-6 py-20 sm:px-10 lg:px-12 lg:py-28 ${hasRightColumn ? "lg:grid-cols-[1.1fr_0.9fr]" : ""}`}
+              style={{ minHeight: landingPage.sectionBackgrounds.hero.minHeight || undefined, ...sectionContentStyle("hero") }}
+            >
+              <div className="max-w-2xl">
+                {landingPage.hero.eyebrow && (
+                  <p className="mb-3 text-xs font-semibold tracking-[0.16em] text-white/80 uppercase">
+                    {landingPage.hero.eyebrow}
+                  </p>
+                )}
+                <h1 className="text-4xl leading-[1.08] font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl">
+                  {landingPage.hero.headline}
+                </h1>
+                {landingPage.hero.subtext && (
+                  <p className="mt-5 max-w-xl text-base leading-7 text-white/80 sm:text-lg sm:leading-8">
+                    {landingPage.hero.subtext}
+                  </p>
+                )}
+                <HeroCountdown
+                  countdownCaption={landingPage.hero.countdownCaption}
+                  countdownEnabled={landingPage.hero.countdownEnabled}
+                  initialNowMs={nowMs}
+                  isLive={Boolean(liveStream)}
+                  serviceDay={landingPage.hero.serviceDay}
+                  serviceTime={landingPage.hero.serviceTime}
+                />
+                {landingPage.hero.buttons.length > 0 && (
+                  <div className="mt-8 flex flex-wrap gap-3">
+                    {landingPage.hero.buttons.map((button, index) => (
+                      <Link
+                        className={
+                          index === 0
+                            ? "inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-brand transition-colors hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                            : "inline-flex min-h-12 items-center rounded-full border border-white/35 px-6 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+                        }
+                        href={button.url}
+                        key={`${button.label}-${index}`}
+                      >
+                        {button.label}
+                        {index === 0 && <ArrowUpRight aria-hidden="true" className="size-4" />}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {hasRightColumn && (
+                <div className="flex flex-col gap-5">
+                  <PlanVisitCard
+                    channelUrl={livestreamChannelUrl}
+                    contact={landingPage.contact}
+                    liveStreamUrl={liveStream?.youtube_url ?? ""}
+                    planVisit={landingPage.hero.planVisit}
+                    serviceDay={landingPage.hero.serviceDay}
+                    serviceTime={landingPage.hero.serviceTime}
+                  />
+                  {heroImageUrl && !hasPlanVisit && (
+                    <div className="relative hidden min-h-80 overflow-hidden rounded-[2rem] border border-white/15 bg-white/5 shadow-2xl shadow-black/10 lg:block">
+                      <Image
+                        alt={landingPage.hero.image.alt}
+                        className="object-cover"
+                        fill
+                        sizes="(min-width: 1024px) 40vw, 100vw"
+                        src={heroImageUrl}
+                        unoptimized
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          );
+        })()}
       </section>}
 
       {hasWelcome && (
@@ -288,92 +316,11 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
             </p>
           )}
         </div>
-          <div className={cn("mt-8 gap-6", customAnnouncementWidth ? "flex flex-wrap items-start" : "grid grid-cols-[repeat(auto-fill,minmax(min(100%,280px),1fr))]", !customAnnouncementWidth && (customAnnouncementHeight ? "items-start" : "items-stretch"))}>
-            {visibleAnnouncements.map((announcement) => {
-              const size = announcementCardSize(announcement.id);
-              return (
-              <div className="min-w-0" data-announcement-card key={announcement.id} style={customAnnouncementWidth ? { flex: size.width === null ? "1 1 280px" : `0 1 ${size.width}px`, maxWidth: "100%" } : undefined}>
-              <AnnouncementViewer
-                announcement={announcement}
-              >
-                <article className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition-[transform,box-shadow] duration-200 group-hover/card:-translate-y-[3px] group-hover/card:shadow-[0_10px_24px_rgba(0,0,0,0.1)] motion-reduce:transition-none motion-reduce:group-hover/card:translate-y-0" style={size.height === null ? undefined : { height: size.height, minHeight: "min-content" }}>
-                  <div className={cn("relative w-full overflow-hidden bg-brand/10", size.height === null ? "aspect-video shrink-0" : "min-h-12 flex-1")}>
-                    {(announcement.background_url ||
-                      announcement.slide_urls[0]) ? (
-                      <>
-                        <Image
-                          alt=""
-                          aria-hidden="true"
-                          className="scale-125 object-cover blur-[20px]"
-                          fill
-                          sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
-                          src={
-                            announcement.background_url ??
-                            announcement.slide_urls[0]
-                          }
-                          unoptimized
-                        />
-                        <Image
-                          alt={`${announcement.title} announcement flyer`}
-                          className="object-contain transition-transform duration-200 group-hover/card:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
-                          fill
-                          sizes="(min-width: 1280px) 25vw, (min-width: 768px) 33vw, 100vw"
-                          src={
-                            announcement.background_url ??
-                            announcement.slide_urls[0]
-                          }
-                          unoptimized
-                        />
-                      </>
-                    ) : (
-                      <div className="flex size-full items-center justify-center">
-                        <Cross
-                          aria-hidden="true"
-                          className="size-8 text-brand/35"
-                          strokeWidth={1.5}
-                        />
-                      </div>
-                    )}
-                    {announcement.categories.length > 0 && (
-                      <div className="absolute inset-x-0 top-0 z-10 flex flex-wrap gap-2 p-3">
-                        {announcement.categories.map((category) => (
-                          <span
-                            className="rounded-full bg-card/95 px-3 py-1 text-[11px] font-medium text-brand shadow-sm"
-                            key={category}
-                          >
-                            {getAnnouncementCategoryLabel(category)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className={cn("flex flex-col p-4", size.height === null ? "flex-1" : "shrink-0")}>
-                    <p className="text-xs font-medium text-brand">
-                      {announcement.displayDate}
-                    </p>
-                    <h3 className={cn("mt-2 line-clamp-2 text-lg font-bold leading-7 tracking-tight", size.height === null && "min-h-14")}>
-                      {announcement.title}
-                    </h3>
-                    <p className={cn("mt-2 line-clamp-2 whitespace-pre-line text-[15px] leading-6 text-muted-foreground", size.height === null && "min-h-12")}>
-                      {announcement.body}
-                    </p>
-                    <p className="mt-auto pt-2 text-sm font-medium text-brand">
-                      Read more →
-                    </p>
-                  </div>
-                </article>
-              </AnnouncementViewer>
-              </div>
-            ); })}
-          </div>
-        {params.show !== "announcements" &&
-          publicAnnouncements.length > landingPage.announcements.count && (
-          <div className="mt-8 text-right">
-            <Link className="text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4" href="/?show=announcements#announcements">
-              View all
-            </Link>
-          </div>
-        )}
+          <AnnouncementsSection
+            announcements={publicAnnouncements}
+            settings={landingPage.announcements}
+            showAll={params.show === "announcements"}
+          />
         </div>
       </section>}
 
@@ -401,59 +348,82 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
           )}
         </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {visibleEvents.map((event) => (
-              <article
-                className="rounded-2xl border border-border bg-card p-6"
-                key={event.id}
-              >
-                <div className="flex items-start gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/8 text-brand">
-                    <CalendarDays aria-hidden="true" className="size-5" />
-                  </span>
-                  <div>
-                    <p className="text-xs font-medium text-brand">
-                      {formatEventDateRange(event.event_date, event.end_date)}
-                    </p>
-                    <h3 className="mt-1 text-lg font-semibold tracking-tight">
-                      {event.title}
-                    </h3>
-                  </div>
-                </div>
-                <p className="mt-4 whitespace-pre-line text-sm leading-6 text-muted-foreground">
-                  {event.description}
-                </p>
-                <div className="mt-5 flex flex-col gap-2 border-t border-border pt-4 text-sm text-muted-foreground">
-                  <p className="inline-flex items-center gap-2">
-                    <Clock3 aria-hidden="true" className="size-4 shrink-0" />
-                    {formatEventTime(event.starts_at)}
-                    {event.ends_at && ` – ${formatEventTime(event.ends_at)}`}
-                  </p>
-                  <p className="inline-flex items-center gap-2">
-                    <MapPin aria-hidden="true" className="size-4 shrink-0" />
-                    {event.location}
-                  </p>
-                </div>
-                {event.registration_enabled && (
-                  <RegistrationForm
-                    deadline={event.registration_deadline}
-                    eventId={event.id}
-                    eventTitle={event.title}
-                    fields={parseRegistrationFields(event.registration_fields)}
-                    isClosed={
-                      (event.end_date ?? event.event_date) <
-                        today ||
-                      (event.registration_deadline !== null &&
-                        event.registration_deadline <
-                          today)
-                    }
-                    siteKey={turnstileSiteKey}
-                  />
-                )}
-              </article>
-            ))}
-          </div>
-        {params.show !== "events" && events.length > landingPage.events.count && (
+          {visibleEvents.length === 0 ? (
+            <p className="mt-6 rounded-2xl border border-border bg-card px-6 py-8 text-sm text-muted-foreground">
+              {landingPage.events.emptyMessage}
+            </p>
+          ) : (
+            <div className="mt-8 flex flex-col gap-3">
+              {visibleEvents.map((event) => {
+                const eventDateObj = new Date(`${event.event_date}T00:00:00.000Z`);
+                const monthLabel = new Intl.DateTimeFormat("en-US", {
+                  month: "short",
+                  timeZone: "UTC",
+                }).format(eventDateObj).toUpperCase();
+                const dayLabel = eventDateObj.getUTCDate();
+
+                return (
+                  <article
+                    className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+                    key={event.id}
+                  >
+                    <div className="flex min-w-0 items-start gap-4 sm:items-center">
+                      <div
+                        aria-hidden="true"
+                        className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-brand text-white"
+                      >
+                        <span className="text-[10px] font-semibold tracking-wider uppercase opacity-85">
+                          {monthLabel}
+                        </span>
+                        <span className="text-xl font-bold leading-none">
+                          {dayLabel}
+                        </span>
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-base font-semibold tracking-tight sm:text-lg">
+                          {event.title}
+                        </h3>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground sm:text-sm">
+                          <span>{formatEventDateRange(event.event_date, event.end_date)}</span>
+                          {event.starts_at && (
+                            <span className="inline-flex items-center gap-1">
+                              <Clock3 aria-hidden="true" className="size-3.5 shrink-0" />
+                              {formatEventTime(event.starts_at)}
+                              {event.ends_at && ` – ${formatEventTime(event.ends_at)}`}
+                            </span>
+                          )}
+                          {event.location && (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                              {event.location}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+
+                      {event.registration_enabled && event.registration_open && (
+                      <div className="shrink-0">
+                        <RegistrationForm
+                          deadline={event.registration_deadline}
+                          eventId={event.id}
+                          eventTitle={event.title}
+                          fields={parseRegistrationFields(event.registration_fields)}
+                          isClosed={
+                            (event.end_date ?? event.event_date) < today ||
+                            (event.registration_deadline !== null &&
+                              event.registration_deadline < today)
+                          }
+                          siteKey={turnstileSiteKey}
+                        />
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        {params.show !== "events" && upcomingEvents.length > landingPage.events.count && (
           <div className="mt-8 text-right">
             <Link className="text-sm font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4" href="/?show=events#events">
               View all
@@ -521,6 +491,40 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
         </section>
       )}
 
+      {hasPrayerWall && (
+        <section
+          aria-labelledby="prayer-wall-heading"
+          className="w-full"
+          data-section-background={landingPage.sectionBackgrounds.prayerWall.image.path ? "true" : undefined}
+          data-section-custom-text={landingPage.sectionBackgrounds.prayerWall.textColor ? "true" : undefined}
+          {...sectionTypographyAttributes("prayerWall")}
+          id="prayer-wall"
+          style={{ order: landingPage.sectionOrder.indexOf("prayerWall"), ...sectionBackgroundStyle("prayerWall") }}
+        >
+          <div className="mx-auto w-full max-w-7xl px-6 py-16 sm:px-10 lg:px-12" style={sectionContentStyle("prayerWall")}>
+            <div className="max-w-2xl">
+              <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">
+                Pray with us
+              </p>
+              <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl" id="prayer-wall-heading">
+                {landingPage.prayerWall.title || "Prayer wall"}
+              </h2>
+              {landingPage.prayerWall.intro && (
+                <p className="mt-3 text-base leading-7 text-muted-foreground">
+                  {landingPage.prayerWall.intro}
+                </p>
+              )}
+            </div>
+            <PrayerWallSection
+              nowMs={nowMs}
+              requests={prayerRequests}
+              settings={landingPage.prayerWall}
+              turnstileSiteKey={turnstileSiteKey}
+            />
+          </div>
+        </section>
+      )}
+
       {hasContact && (
         <section
           aria-labelledby="contact-heading"
@@ -532,7 +536,10 @@ export function LandingPageView({ landingPage, imageUrls, data, show }: Props) {
           style={{ order: landingPage.sectionOrder.indexOf("contact"), ...sectionBackgroundStyle("contact") }}
         >
           <div className="mx-auto w-full max-w-7xl px-6 py-16 sm:px-10 lg:px-12" style={sectionContentStyle("contact")}>
-          <h2 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl" id="contact-heading">
+          <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">
+            Find us
+          </p>
+          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl" id="contact-heading">
             Contact and location
           </h2>
           <ContactDetails

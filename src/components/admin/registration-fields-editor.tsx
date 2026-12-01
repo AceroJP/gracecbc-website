@@ -23,12 +23,14 @@ export function RegistrationFieldsEditor({
   fields: initialFields,
   deadline,
   capacity,
+  closesAt,
 }: {
   prefix: string;
   enabled: boolean;
   fields: RegistrationField[];
   deadline: string | null;
   capacity: number | null;
+  closesAt?: string | null;
 }) {
   const [fields, setFields] = useState(initialFields);
 
@@ -74,6 +76,10 @@ export function RegistrationFieldsEditor({
             name="registration_deadline"
             type="date"
           />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`${prefix}-registration-closes-at`}>Registration closes at (optional)</FieldLabel>
+          <Input defaultValue={closesAt ? closesAt.slice(0, 16) : ""} id={`${prefix}-registration-closes-at`} name="registration_closes_at" type="datetime-local" />
         </Field>
         <Field>
           <FieldLabel htmlFor={`${prefix}-registration-capacity`}>

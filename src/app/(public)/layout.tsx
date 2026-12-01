@@ -41,7 +41,11 @@ export default async function PublicLayout({
         <PublicStatusAlert />
       </Suspense>
       {children}
-      <PublicFooter footer={landingPage.footer} />
+      <PublicFooter
+        contact={landingPage.contact}
+        footer={landingPage.footer}
+        navigation={navigation}
+      />
     </>
   );
 }

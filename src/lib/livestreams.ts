@@ -125,6 +125,7 @@ export const livestreamDraftSchema = z.object({
     ),
   speaker: plainText(150),
   passage: plainText(200),
+  passage_text: plainText(4000).optional().default(""),
   duration_label: plainText(20).optional().default(""),
   service_flow: z.array(serviceFlowItemSchema).max(50).optional().default([]),
 });

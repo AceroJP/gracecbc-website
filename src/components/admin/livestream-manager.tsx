@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { getYouTubeVideoEmbedUrl } from "@/lib/landing-page";
 import {
   formatServiceDate,
@@ -51,6 +52,7 @@ type ControlFormState = {
   service_time: string;
   speaker: string;
   passage: string;
+  passage_text: string;
   service_flow: ServiceFlowItem[];
 };
 
@@ -63,6 +65,7 @@ function emptyFormState(): ControlFormState {
     service_time: "",
     speaker: "",
     passage: "",
+    passage_text: "",
     service_flow: [],
   };
 }
@@ -76,6 +79,7 @@ function streamToFormState(stream: Livestream): ControlFormState {
     service_time: stream.service_time ?? "",
     speaker: stream.speaker ?? "",
     passage: stream.passage ?? "",
+    passage_text: stream.passage_text ?? "",
     service_flow: parseServiceFlow(stream.service_flow),
   };
 }
@@ -250,6 +254,7 @@ export function LivestreamManager({
         nextForm.service_time.trim() ||
         nextForm.speaker.trim() ||
         nextForm.passage.trim() ||
+        nextForm.passage_text.trim() ||
         nextForm.service_flow.length > 0,
     );
     if (!hasAnyContent) return null;
@@ -265,6 +270,7 @@ export function LivestreamManager({
       service_time: nextForm.service_time,
       speaker: nextForm.speaker,
       passage: nextForm.passage,
+      passage_text: nextForm.passage_text,
       service_flow: nextForm.service_flow,
     });
 
@@ -450,6 +456,7 @@ export function LivestreamManager({
               service_time: form.service_time,
               speaker: form.speaker,
               passage: form.passage,
+              passage_text: form.passage_text,
               is_live: true,
               is_published: true,
               duration_label: "",
@@ -864,6 +871,23 @@ export function LivestreamManager({
                   />
                 </Field>
               </div>
+
+              <Field>
+                <FieldLabel htmlFor="control-passage-text">
+                  Today&apos;s passage text (optional)
+                </FieldLabel>
+                <Textarea
+                  id="control-passage-text"
+                  maxLength={4000}
+                  onBlur={() => scheduleDraftSave(form)}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, passage_text: e.target.value }))
+                  }
+                  placeholder="Paste the verse text if you want visitors to tap to read along"
+                  rows={3}
+                  value={form.passage_text}
+                />
+              </Field>
             </div>
 
             <div className="mt-1 flex flex-col gap-2">

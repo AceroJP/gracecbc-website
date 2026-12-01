@@ -110,6 +110,9 @@ function shouldHideHref(
         availability.livestreams
       );
     }
+    if (internal.hash === "#prayer-wall") {
+      return !landingPage.visibility.prayerWall;
+    }
     if (internal.hash === "#contact") {
       const hasContact =
         landingPage.visibility.contact &&

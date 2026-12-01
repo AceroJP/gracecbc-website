@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Church,
   FileImage,
+  HeartHandshake,
   LayoutDashboard,
   Megaphone,
   Menu,
@@ -32,14 +33,17 @@ const navigation = [
   { label: "Baptism", href: "/admin/baptism", icon: Waves },
   { label: "Devotionals", href: "/admin/devotionals", icon: BookOpenText },
   { label: "Livestream", href: "/admin/livestream", icon: MonitorPlay },
+  { label: "Prayer Requests", href: "/admin/prayer-requests", icon: HeartHandshake },
   { label: "Media Library", href: "/admin/media", icon: FileImage },
   { label: "Website Settings", href: "/admin/settings", icon: Settings2 },
 ];
 
 function AdminNavigation({
   onNavigate,
+  pendingPrayerCount = 0,
 }: {
   onNavigate?: () => void;
+  pendingPrayerCount?: number;
 }) {
   const pathname = usePathname();
 
@@ -49,12 +53,14 @@ function AdminNavigation({
         const active =
           pathname === href ||
           (href !== "/admin/dashboard" && pathname.startsWith(`${href}/`));
+        const showBadge =
+          href === "/admin/prayer-requests" && pendingPrayerCount > 0;
 
         return (
           <Link
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex min-h-10 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors",
+              "flex min-h-10 items-center justify-between gap-3 rounded-xl px-3 text-[13px] font-medium transition-colors",
               active
                 ? "bg-sidebar-primary text-sidebar-primary-foreground"
                 : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
@@ -63,8 +69,23 @@ function AdminNavigation({
             key={href}
             onClick={onNavigate}
           >
-            <Icon aria-hidden="true" className="size-[17px] shrink-0" />
-            {label}
+            <span className="flex items-center gap-3">
+              <Icon aria-hidden="true" className="size-[17px] shrink-0" />
+              {label}
+            </span>
+            {showBadge && (
+              <span
+                aria-label={`${pendingPrayerCount} pending prayer requests`}
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums",
+                  active
+                    ? "bg-white/20 text-white"
+                    : "bg-sidebar-primary text-sidebar-primary-foreground",
+                )}
+              >
+                {pendingPrayerCount}
+              </span>
+            )}
           </Link>
         );
       })}
@@ -72,7 +93,13 @@ function AdminNavigation({
   );
 }
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({
+  onNavigate,
+  pendingPrayerCount = 0,
+}: {
+  onNavigate?: () => void;
+  pendingPrayerCount?: number;
+}) {
   return (
     <>
       <Link
@@ -96,7 +123,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <p className="mb-3 px-3 text-[10px] font-semibold tracking-[0.17em] text-sidebar-foreground/45 uppercase">
           Manage website
         </p>
-        <AdminNavigation onNavigate={onNavigate} />
+        <AdminNavigation onNavigate={onNavigate} pendingPrayerCount={pendingPrayerCount} />
       </div>
 
       <div className="mt-auto rounded-2xl border border-sidebar-border bg-sidebar-accent/65 p-4">
@@ -112,10 +139,13 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 export function AdminShell({
   children,
   userEmail,
-}: Readonly<{ children: ReactNode; userEmail: string }>) {
+  pendingPrayerCount = 0,
+}: Readonly<{ children: ReactNode; userEmail: string; pendingPrayerCount?: number }>) {
   return (
     <AdminSessionGuard>
-      <AdminShellLayout userEmail={userEmail}>{children}</AdminShellLayout>
+      <AdminShellLayout pendingPrayerCount={pendingPrayerCount} userEmail={userEmail}>
+        {children}
+      </AdminShellLayout>
     </AdminSessionGuard>
   );
 }
@@ -123,7 +153,8 @@ export function AdminShell({
 function AdminShellLayout({
   children,
   userEmail,
-}: Readonly<{ children: ReactNode; userEmail: string }>) {
+  pendingPrayerCount = 0,
+}: Readonly<{ children: ReactNode; userEmail: string; pendingPrayerCount?: number }>) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
   const currentPage =
@@ -136,7 +167,7 @@ function AdminShellLayout({
   return (
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[264px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-sidebar-border bg-sidebar px-4 py-6 lg:flex">
-        <SidebarContent />
+        <SidebarContent pendingPrayerCount={pendingPrayerCount} />
       </aside>
 
       {mobileOpen && (
@@ -161,7 +192,10 @@ function AdminShellLayout({
                 <X aria-hidden="true" className="size-4" />
               </button>
             </div>
-            <SidebarContent onNavigate={() => setMobileOpen(false)} />
+            <SidebarContent
+              onNavigate={() => setMobileOpen(false)}
+              pendingPrayerCount={pendingPrayerCount}
+            />
           </aside>
         </div>
       )}

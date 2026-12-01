@@ -22,6 +22,13 @@ alter table public.livestreams
   add column if not exists service_flow jsonb not null default '[]'::jsonb;
 
 alter table public.livestreams
+  drop constraint if exists livestreams_title_length_check,
+  drop constraint if exists livestreams_youtube_url_length_check,
+  drop constraint if exists livestreams_service_time_length_check,
+  drop constraint if exists livestreams_duration_label_length_check,
+  drop constraint if exists livestreams_live_requires_details;
+
+alter table public.livestreams
   add constraint livestreams_title_length_check check (char_length(title) <= 200),
   add constraint livestreams_youtube_url_length_check check (char_length(youtube_url) <= 2048),
   add constraint livestreams_service_time_length_check check (char_length(service_time) <= 10),
@@ -32,6 +39,7 @@ alter table public.livestreams
   );
 
 drop policy if exists "Public can read active livestreams" on public.livestreams;
+drop policy if exists "Public can read visible livestreams" on public.livestreams;
 
 create policy "Public can read visible livestreams"
   on public.livestreams for select
@@ -61,16 +69,19 @@ grant select                 on public.livestream_settings to anon, authenticate
 grant insert, update         on public.livestream_settings to authenticated;
 grant all                    on public.livestream_settings to service_role;
 
+drop policy if exists "Public can read livestream settings" on public.livestream_settings;
 create policy "Public can read livestream settings"
   on public.livestream_settings for select
   to anon, authenticated
   using (true);
 
+drop policy if exists "Admins can insert livestream settings" on public.livestream_settings;
 create policy "Admins can insert livestream settings"
   on public.livestream_settings for insert
   to authenticated
   with check ((select auth.jwt() -> 'app_metadata' ->> 'role') = 'admin');
 
+drop policy if exists "Admins can update livestream settings" on public.livestream_settings;
 create policy "Admins can update livestream settings"
   on public.livestream_settings for update
   to authenticated
