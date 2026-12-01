@@ -9,11 +9,12 @@ import {
   AnnouncementViewer,
   type PublicAnnouncement,
 } from "@/components/public/announcement-viewer";
-import { getAnnouncementCategoryLabel } from "@/lib/announcements";
+import { getAnnouncementCategoryLabel, sortAnnouncements } from "@/lib/announcements";
 import type { LandingPageContent } from "@/lib/landing-page";
 
 export type HomepageAnnouncement = PublicAnnouncement & {
   created_at: string;
+  pinned_at: string | null;
   displayDate: string;
 };
 
@@ -41,12 +42,8 @@ export function AnnouncementsSection({
   }, [announcements]);
 
   const sortedAnnouncements = useMemo(() => {
-    return [...announcements].sort((a, b) => {
-      if (a.id === settings.pinnedId) return -1;
-      if (b.id === settings.pinnedId) return 1;
-      return 0;
-    });
-  }, [announcements, settings.pinnedId]);
+    return sortAnnouncements(announcements);
+  }, [announcements]);
 
   const filteredAnnouncements = useMemo(() => {
     if (selectedCategory === "all") return sortedAnnouncements;

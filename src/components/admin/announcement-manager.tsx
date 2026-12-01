@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useId, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   X,
@@ -10,6 +10,8 @@ import {
   FileText,
   Plus,
   RotateCcw,
+  Search,
+  Pin,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,9 @@ import {
   convertAnnouncementPowerPointAction,
   createAnnouncementAction,
   restoreAnnouncementAction,
+  archiveAnnouncementStudioAction,
+  pinAnnouncementAction,
+  setAnnouncementVisibilityAction,
   updateAnnouncementAction,
 } from "@/app/admin/announcements/actions";
 import { createClient } from "@/lib/supabase/client";
@@ -179,15 +184,20 @@ function AnnouncementForm({
           />
         </Field>
         <Field>
+          <FieldLabel htmlFor={`${prefix}-publish-at`}>Publish on (optional)</FieldLabel>
+          <Input defaultValue={announcement?.publish_at?.slice(0, 16) ?? ""} id={`${prefix}-publish-at`} name="publish_at" type="datetime-local" />
+          <FieldDescription>Uses the church time zone (Asia/Manila). Leave empty to publish immediately.</FieldDescription>
+        </Field>
+        <Field>
           <FieldLabel htmlFor={`${prefix}-expires-at`}>Expires on (optional)</FieldLabel>
           <Input
-            defaultValue={announcement?.expires_at ?? ""}
+            defaultValue={announcement?.expires_at?.slice(0, 16) ?? ""}
             id={`${prefix}-expires-at`}
             name="expires_at"
-            type="date"
+            type="datetime-local"
           />
           <FieldDescription>
-            Optional. After this date, the announcement hides automatically from the public homepage.
+            Uses the church time zone (Asia/Manila). After this time, the announcement hides automatically.
           </FieldDescription>
         </Field>
         <FieldSet>
@@ -561,6 +571,9 @@ export function AnnouncementManager({
   const [submitting, setSubmitting] = useState(false);
   const [createKey, setCreateKey] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
+  const [items, setItems] = useState(announcements);
+  const [tab, setTab] = useState<"published" | "hidden" | "archived">("published");
+  const [search, setSearch] = useState("");
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>,
@@ -778,6 +791,7 @@ export function AnnouncementManager({
       const content = {
         title: String(formData.get("title") ?? ""),
         body: String(formData.get("body") ?? ""),
+        publish_at: String(formData.get("publish_at") ?? "") || null,
         expires_at: String(formData.get("expires_at") ?? "") || null,
         categories: changes.categories,
         presentation,
@@ -941,6 +955,49 @@ export function AnnouncementManager({
       });
     }
   }
+
+  const active = items.filter((item) => !item.archived_at);
+  const visible = active.filter((item) => item.visible && (!item.publish_at || new Date(item.publish_at) <= new Date()) && (!item.expires_at || new Date(item.expires_at) > new Date()));
+  const isPublicNow = (item: AdminAnnouncement) => item.visible && (!item.publish_at || new Date(item.publish_at) <= new Date()) && (!item.expires_at || new Date(item.expires_at) > new Date());
+  const filtered = useMemo(() => items.filter((item) => {
+    const matches = item.title.toLocaleLowerCase().includes(search.toLocaleLowerCase());
+    const bucket = tab === "archived" ? Boolean(item.archived_at) : tab === "published" ? !item.archived_at && isPublicNow(item) : !item.archived_at && !isPublicNow(item);
+    return matches && bucket;
+  }), [items, search, tab]);
+
+  async function updateVisibility(item: AdminAnnouncement, next: boolean) {
+    setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, visible: next } : entry));
+    const result = await setAnnouncementVisibilityAction(item.id, next);
+    if (result.status === "error") {
+      setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, visible: !next } : entry));
+      await Swal.fire({ toast: true, position: "top-end", icon: "error", title: result.message, timer: 3500, showConfirmButton: false });
+    } else router.refresh();
+  }
+
+  async function togglePin(item: AdminAnnouncement) {
+    const next = !item.pinned_at;
+    const result = await pinAnnouncementAction(item.id, next);
+    if (result.status === "error") {
+      await Swal.fire({ toast: true, position: "top-end", icon: "error", title: result.message, timer: 3500, showConfirmButton: false });
+      return;
+    }
+    setItems((current) => current.map((entry) => ({ ...entry, pinned_at: entry.id === item.id ? (next ? new Date().toISOString() : null) : next ? null : entry.pinned_at })));
+    await Swal.fire({ toast: true, position: "top-end", icon: "success", title: result.previousTitle ? `Pinned. ${result.previousTitle} was unpinned.` : next ? "Pinned." : "Unpinned.", timer: 3000, showConfirmButton: false });
+  }
+
+  async function archiveStudio(item: AdminAnnouncement) {
+    const result = await archiveAnnouncementStudioAction(item.id);
+    if (result.status === "error") { await Swal.fire({ toast: true, position: "top-end", icon: "error", title: result.message, timer: 3500, showConfirmButton: false }); return; }
+    setItems((current) => current.map((entry) => entry.id === item.id ? { ...entry, archived_at: new Date().toISOString(), visible: false, pinned_at: null } : entry));
+    await Swal.fire({ toast: true, position: "top-end", icon: "success", title: "Archived", text: "You can restore it from Archived.", timer: 8000, showConfirmButton: true, confirmButtonText: "Undo" }).then(async (result) => { if (result.isConfirmed) { await restoreAnnouncementAction(item.id); router.refresh(); } });
+  }
+
+  return <div className="grid gap-6">
+    <Dialog onOpenChange={setCreateOpen} open={createOpen}><DialogTrigger render={<Button className="ml-auto" type="button" />}><Plus data-icon="inline-start" /> Publish announcement</DialogTrigger><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl"><DialogHeader><DialogTitle>Publish an announcement</DialogTitle><DialogDescription>Choose PDF, PowerPoint, or image slides as the presentation format.</DialogDescription></DialogHeader><AnnouncementForm key={createKey} onSubmit={handleSubmit} submitting={submitting} /></DialogContent></Dialog>
+    <Card><CardContent className="p-4"><p className="text-xs font-semibold uppercase tracking-wide text-brand">What visitors see on the homepage (in order)</p>{visible.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No announcements are visible. The section is hidden on the homepage.</p> : <div className="mt-3 flex flex-wrap gap-2">{visible.map((item, index) => <span className="inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-muted/30 px-2 py-1.5 text-xs" key={item.id}>{(item.background_url || item.slide_urls[0]) && <span className="relative size-6 overflow-hidden rounded bg-muted"><Image alt="" className="object-cover" fill src={item.background_url ?? item.slide_urls[0]} unoptimized /></span>}<span>{index + 1}. {item.title}</span>{item.pinned_at && <span className="font-medium">(pinned)</span>}</span>)}</div>}</CardContent></Card>
+    <div className="flex flex-col gap-3 sm:flex-row"><label className="relative flex-1"><Search className="absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Search announcements" className="pl-9" onChange={(event) => setSearch(event.target.value)} placeholder="Search announcements" value={search} /></label><div className="flex gap-2" role="tablist" aria-label="Announcement status">{(["published", "hidden", "archived"] as const).map((value) => <button aria-selected={tab === value} className={`rounded-lg border px-3 py-2 text-sm ${tab === value ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-muted"}`} key={value} onClick={() => setTab(value)} role="tab" type="button">{value[0].toUpperCase() + value.slice(1)} {items.filter((item) => value === "archived" ? Boolean(item.archived_at) : !item.archived_at && (value === "published" ? isPublicNow(item) : !isPublicNow(item))).length}</button>)}</div></div>
+    {filtered.length === 0 ? <Card><CardContent className="py-12 text-center"><FileImage aria-hidden="true" className="mx-auto size-8 text-muted-foreground" /><p className="mt-3 text-sm font-medium">{search ? "No announcements match your search" : `No ${tab} announcements`}</p><p className="mt-1 text-sm text-muted-foreground">{search ? "Try a different title." : tab === "archived" ? "Archived announcements will appear here." : "Publish an announcement to get started."}</p></CardContent></Card> : <div className="grid gap-4 md:grid-cols-2">{filtered.map((item) => <Card className="overflow-hidden" key={item.id}><div className="relative aspect-[2/1] bg-muted">{(item.background_url || item.slide_urls[0]) && <Image alt="" className="object-cover" fill loading="lazy" src={item.background_url ?? item.slide_urls[0]} unoptimized />}</div><CardContent className="grid gap-3 p-4"><div className="flex flex-wrap gap-2">{item.categories.map((category) => <span className="rounded-full bg-muted px-2 py-1 text-xs" key={category}>{getAnnouncementCategoryLabel(category)}</span>)}{item.pinned_at && <span className="rounded-full border border-border px-2 py-1 text-xs"><Pin className="mr-1 inline size-3" /> Pinned</span>}{item.publish_at && new Date(item.publish_at) > new Date() && <span className="rounded-full border border-border px-2 py-1 text-xs">Scheduled for {new Date(item.publish_at).toLocaleString()}</span>}{item.expires_at && new Date(item.expires_at) <= new Date() && <span className="rounded-full border border-border px-2 py-1 text-xs">Expired</span>}</div><div><h2 className="font-semibold">{item.title}</h2><p className="mt-1 line-clamp-1 text-sm text-muted-foreground">{new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(item.created_at))}{item.body ? ` · ${item.body}` : ""}</p></div><div className="truncate rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground" title={`${item.pdf_name ?? (item.slide_paths.length ? `${item.slide_paths.length} image slides` : "No presentation")}${item.background_name ? " · Card background set" : ""}`}><FileText className="mr-1 inline size-3" /> {item.pdf_name ?? (item.slide_paths.length ? `${item.slide_paths.length} image slides` : "No presentation")}</div>{tab !== "archived" && <label className="flex items-center gap-2 text-sm"><input aria-label={`Visible on website: ${item.title}`} checked={item.visible} className="size-4 accent-primary" onChange={(event) => void updateVisibility(item, event.target.checked)} role="switch" type="checkbox" /> Visible on website</label>}<div className="flex flex-wrap gap-2"><AnnouncementEditDialog announcement={item} onSubmit={handleSubmit} submitting={submitting} />{tab === "archived" ? <Button onClick={() => void handleStatusChange(item, true)} size="sm" type="button" variant="outline"><RotateCcw data-icon="inline-start" /> Restore</Button> : <><Button onClick={() => void togglePin(item)} size="sm" type="button" variant="outline">{item.pinned_at ? "Unpin" : "Pin to top"}</Button><Button onClick={() => void archiveStudio(item)} size="sm" type="button" variant="outline"><Archive data-icon="inline-start" /> Archive</Button></>}</div></CardContent></Card>)}</div>}
+  </div>;
 
   const published = announcements.filter((announcement) => !announcement.archived_at);
   const archived = announcements.filter((announcement) => announcement.archived_at);

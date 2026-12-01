@@ -106,3 +106,16 @@ export function formatAnnouncementDate(value: string) {
     timeZone: "UTC",
   }).format(new Date(value));
 }
+
+export type AnnouncementOrderingFields = {
+  pinned_at: string | null;
+  created_at: string;
+};
+
+/** Shared order used by the admin strip and the public announcement section. */
+export function sortAnnouncements<T extends AnnouncementOrderingFields>(items: T[]) {
+  return [...items].sort((a, b) => {
+    if (Boolean(a.pinned_at) !== Boolean(b.pinned_at)) return a.pinned_at ? -1 : 1;
+    return b.created_at.localeCompare(a.created_at);
+  });
+}

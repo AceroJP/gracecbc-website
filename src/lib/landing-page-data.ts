@@ -1,5 +1,5 @@
 ﻿import "server-only";
-import { announcementBucket, formatAnnouncementDate, getAnnouncementPresentationType } from "@/lib/announcements";
+import { announcementBucket, formatAnnouncementDate, getAnnouncementPresentationType, sortAnnouncements } from "@/lib/announcements";
 import { getOptionalTurnstileSiteKey } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { landingPageContactKeys, landingPageSectionKeys, type LandingPageContent } from "@/lib/landing-page";
@@ -37,7 +37,7 @@ export async function getLandingPageData() {
     supabase
       .from("announcements")
       .select(
-        "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, expires_at, created_at",
+        "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, expires_at, pinned_at, publish_at, created_at",
       )
       .is("archived_at", null)
       .order("created_at", { ascending: false }),
@@ -83,7 +83,7 @@ export async function getLandingPageData() {
       const { data: fallbackAnnouncements, error: fallbackError } = await supabase
         .from("announcements")
         .select(
-          "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, created_at",
+          "id, title, body, pdf_path, pdf_name, slide_paths, slide_names, categories, background_path, pinned_at, publish_at, created_at",
         )
         .is("archived_at", null)
         .order("created_at", { ascending: false });
@@ -95,6 +95,8 @@ export async function getLandingPageData() {
       resolvedAnnouncements = (fallbackAnnouncements ?? []).map((item) => ({
         ...item,
         expires_at: null,
+        pinned_at: null,
+        publish_at: null,
       }));
     } else {
       throw new Error("Unable to load public announcements.", {
@@ -148,9 +150,9 @@ export async function getLandingPageData() {
   }).format(new Date());
 
   const storage = supabase.storage.from(announcementBucket);
-  const publicAnnouncements: (PublicAnnouncement & { created_at: string; displayDate: string })[] =
+  const publicAnnouncements: (PublicAnnouncement & { created_at: string; displayDate: string; pinned_at: string | null })[] =
     (resolvedAnnouncements ?? [])
-      .filter((announcement) => !announcement.expires_at || announcement.expires_at >= manilaToday)
+    .filter((announcement) => !announcement.expires_at || new Date(announcement.expires_at) > new Date())
       .map((announcement) => ({
       id: announcement.id,
       title: announcement.title,
@@ -176,6 +178,7 @@ export async function getLandingPageData() {
         : null,
       created_at: announcement.created_at,
       displayDate: formatAnnouncementDate(announcement.created_at),
+      pinned_at: announcement.pinned_at,
     }));
   const upcomingEvents = (events ?? []).filter(
     (event) => (event.end_date ?? event.event_date) >= manilaToday,
@@ -184,7 +187,7 @@ export async function getLandingPageData() {
   return {
     events: upcomingEvents,
     schedules: publicSchedules,
-    publicAnnouncements,
+    publicAnnouncements: sortAnnouncements(publicAnnouncements),
     devotionals: devotionals ?? [],
     devotionalCount,
     livestreams: publicLivestreams,

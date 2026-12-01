@@ -196,6 +196,9 @@ export type Database = {
           background_path: string | null;
           background_name: string | null;
           expires_at: string | null;
+            visible: boolean;
+            pinned_at: string | null;
+            publish_at: string | null;
           archived_at: string | null;
           created_at: string;
           updated_at: string;
@@ -212,6 +215,9 @@ export type Database = {
           background_path?: string | null;
           background_name?: string | null;
           expires_at?: string | null;
+            visible?: boolean;
+            pinned_at?: string | null;
+            publish_at?: string | null;
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -228,6 +234,9 @@ export type Database = {
           background_path?: string | null;
           background_name?: string | null;
           expires_at?: string | null;
+            visible?: boolean;
+            pinned_at?: string | null;
+            publish_at?: string | null;
           archived_at?: string | null;
           created_at?: string;
           updated_at?: string;

@@ -84,8 +84,14 @@ const contentSchema = z.object({
     ),
   presentation: presentationSchema.nullable().optional(),
   background: fileReferenceSchema.nullable().optional(),
-  expires_at: z.union([z.literal(""), z.iso.date()]).nullable().optional(),
+  publish_at: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)]).nullable().optional(),
+  expires_at: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/)]).nullable().optional(),
 });
+
+function churchDateTime(value: string | null | undefined) {
+  if (!value) return null;
+  return new Date(value.length === 10 ? `${value}T23:59:59+08:00` : `${value}:00+08:00`).toISOString();
+}
 
 function isValidAnnouncementPath(path: string, announcementId: string) {
   return new RegExp(
@@ -555,7 +561,9 @@ export async function createAnnouncementAction(
     slide_names: presentation?.slide_names ?? [],
     background_path: background?.path ?? null,
     background_name: background ? safeFileName(background.name) : null,
-    ...(parsed.data.expires_at ? { expires_at: parsed.data.expires_at } : {}),
+    visible: true,
+    publish_at: churchDateTime(parsed.data.publish_at),
+    expires_at: churchDateTime(parsed.data.expires_at),
   });
   if (error) {
     console.error("Unable to create announcement.", error);
@@ -655,9 +663,8 @@ export async function updateAnnouncementAction(
               ? safeFileName(background.name)
               : null,
           }),
-      ...(parsed.data.expires_at
-        ? { expires_at: parsed.data.expires_at }
-        : {}),
+      publish_at: churchDateTime(parsed.data.publish_at),
+      expires_at: churchDateTime(parsed.data.expires_at),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id.data)
@@ -764,7 +771,7 @@ export async function restoreAnnouncementAction(announcementId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("announcements")
-    .update({ archived_at: null, updated_at: new Date().toISOString() })
+    .update({ archived_at: null, visible: false, pinned_at: null, updated_at: new Date().toISOString() })
     .eq("id", id.data)
     .not("archived_at", "is", null)
     .select("id")
@@ -785,5 +792,41 @@ export async function restoreAnnouncementAction(announcementId: string) {
 
   revalidatePath("/");
   revalidatePath("/admin/announcements");
+  return { status: "success" as const };
+}
+
+export async function setAnnouncementVisibilityAction(announcementId: string, visible: boolean) {
+  await requireAdminUser();
+  const id = uuidSchema.safeParse(announcementId);
+  if (!id.success) return { status: "error" as const, message: "Invalid announcement." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("announcements").update({ visible, updated_at: new Date().toISOString() }).eq("id", id.data).is("archived_at", null);
+  if (error) return { status: "error" as const, message: "Unable to update announcement visibility." };
+  revalidatePath("/"); revalidatePath("/admin/announcements");
+  return { status: "success" as const };
+}
+
+export async function pinAnnouncementAction(announcementId: string, pinned: boolean) {
+  await requireAdminUser();
+  const id = uuidSchema.safeParse(announcementId);
+  if (!id.success) return { status: "error" as const, message: "Invalid announcement." };
+  const supabase = await createClient();
+  const { data: previous } = await supabase.from("announcements").select("id, title").not("pinned_at", "is", null).neq("id", id.data).maybeSingle();
+  const now = new Date().toISOString();
+  if (pinned && previous) await supabase.from("announcements").update({ pinned_at: null, updated_at: now }).eq("id", previous.id);
+  const { error } = await supabase.from("announcements").update({ pinned_at: pinned ? now : null, updated_at: now }).eq("id", id.data).is("archived_at", null);
+  if (error) return { status: "error" as const, message: "Unable to update pinned announcement." };
+  revalidatePath("/"); revalidatePath("/admin/announcements");
+  return { status: "success" as const, previousTitle: previous?.title ?? null };
+}
+
+export async function archiveAnnouncementStudioAction(announcementId: string) {
+  await requireAdminUser();
+  const id = uuidSchema.safeParse(announcementId);
+  if (!id.success) return { status: "error" as const, message: "Invalid announcement." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("announcements").update({ archived_at: new Date().toISOString(), pinned_at: null, visible: false, updated_at: new Date().toISOString() }).eq("id", id.data).is("archived_at", null);
+  if (error) return { status: "error" as const, message: "Unable to archive announcement." };
+  revalidatePath("/"); revalidatePath("/admin/announcements");
   return { status: "success" as const };
 }
