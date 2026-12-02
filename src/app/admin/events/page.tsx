@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { parseRegistrationFields } from "@/lib/registration";
 import type { ChurchEvent } from "@/lib/events";
+import { EditEventDialogWrapper } from "@/components/admin/edit-event-dialog";
 import { EventHub } from "@/components/admin/event-hub";
 import { EventSaveForm } from "@/components/admin/event-save-form";
 import { RegistrationFieldsEditor } from "@/components/admin/registration-fields-editor";
@@ -29,7 +30,7 @@ function EventFields({ event, prefix }: { event?: ChurchEvent; prefix: string })
 }
 
 function EditEventDialog({ event }: { event: ChurchEvent }) {
-  return <Dialog defaultOpen><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>Edit event</DialogTitle><DialogDescription>Changes are published immediately.</DialogDescription></DialogHeader><EventSaveForm eventId={event.id}><EventFields event={event} prefix={`edit-${event.id}`} /></EventSaveForm></DialogContent></Dialog>;
+  return <EditEventDialogWrapper><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>Edit event</DialogTitle><DialogDescription>Changes are published immediately.</DialogDescription></DialogHeader><EventSaveForm eventId={event.id}><EventFields event={event} prefix={`edit-${event.id}`} /></EventSaveForm></DialogContent></EditEventDialogWrapper>;
 }
 
 type AdminEvent = ChurchEvent & { registrationCount: number; attendeeCount: number };
