@@ -871,7 +871,10 @@ function RegistrationFormContent({
         disabled={
           pending ||
           uploadingFiles ||
-          (!token && Object.keys(uploadedFiles).length === 0)
+          !token ||
+          !fields
+            .filter((field) => field.required)
+            .every((field) => completedFields.has(field.id))
         }
         type="submit"
       >
@@ -881,6 +884,15 @@ function RegistrationFormContent({
             ? "Submitting registration…"
             : "Submit registration"}
       </Button>
+      {(!token ||
+        !fields
+          .filter((field) => field.required)
+          .every((field) => completedFields.has(field.id))) && (
+        <p className="text-xs text-muted-foreground">
+          Fill in all required fields and complete the security check to enable
+          submission.
+        </p>
+      )}
       <p className="text-xs leading-5 text-muted-foreground">
         Your details are shared with the event organizers and are not shown
         publicly.

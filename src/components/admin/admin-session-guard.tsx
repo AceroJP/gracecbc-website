@@ -15,16 +15,7 @@ import { LoaderCircle } from "lucide-react";
 export function AdminSessionGuard({ children }: { children: ReactNode }) {
   const router = useRouter();
 
-  const [status, setStatus] = useState<"checking" | "authorized" | "terminating">(() => {
-    if (typeof window === "undefined") return "checking";
-    const hasNoticeSignedIn =
-      new URLSearchParams(window.location.search).get("notice") === "signed-in";
-    if (isAdminTabActive() || hasNoticeSignedIn) {
-      markAdminTabActive();
-      return "authorized";
-    }
-    return "checking";
-  });
+  const [status, setStatus] = useState<"checking" | "authorized" | "terminating">("checking");
 
   useEffect(() => {
     let unmounted = false;
@@ -40,7 +31,10 @@ export function AdminSessionGuard({ children }: { children: ReactNode }) {
     }
 
     void (async () => {
-      const otherActive = await checkOtherAdminTabsActive();
+      const hasNoticeSignedIn =
+        new URLSearchParams(window.location.search).get("notice") === "signed-in";
+      const otherActive =
+        hasNoticeSignedIn || isAdminTabActive() || (await checkOtherAdminTabsActive());
       if (unmounted) return;
 
       if (otherActive) {

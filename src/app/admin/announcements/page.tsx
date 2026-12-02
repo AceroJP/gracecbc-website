@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AnnouncementManager } from "@/components/admin/announcement-manager";
 import { announcementBucket } from "@/lib/announcements";
 import { createClient } from "@/lib/supabase/server";
@@ -39,25 +38,10 @@ export default async function AnnouncementsPage() {
   });
 
   return (
-    <>
-      <p className="text-xs font-medium text-muted-foreground">
-        <Link className="hover:text-foreground" href="/admin/dashboard">
-          Admin
-        </Link>{" "}
-        / Announcements
-      </p>
-      <div className="mt-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          Announcements
-        </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-          Publish Sunday services, prayer meetings, and other church updates.
-          Choose a PDF, PowerPoint file converted to PDF, or image slideshow.
-        </p>
-      </div>
-      <div className="mt-8">
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto sm:h-[calc(100dvh-68px-4.5rem)] sm:overflow-hidden">
+      <div className="min-h-0 flex-1">
         <AnnouncementManager announcements={announcements} />
       </div>
-    </>
+    </div>
   );
 }
