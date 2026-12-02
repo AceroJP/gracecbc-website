@@ -57,8 +57,8 @@ begin
     return;
   end if;
 
-  end_at := (((coalesce(event_row.end_date, event_row.event_date))::text || ' ' ||
-    coalesce(event_row.ends_at, event_row.starts_at)::text || ':00 Asia/Manila')::timestamptz);
+  end_at := ((coalesce(event_row.end_date, event_row.event_date)
+    + coalesce(event_row.ends_at, event_row.starts_at)) at time zone 'Asia/Manila');
 
   if now() >= end_at
     or (event_row.registration_closes_at is not null and now() >= event_row.registration_closes_at)
